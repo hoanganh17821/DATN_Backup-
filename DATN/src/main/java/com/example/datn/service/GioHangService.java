@@ -49,7 +49,7 @@ public class GioHangService {
         Set<Integer> productIds = byId.values().stream().map(v -> v.getSanPham().getId()).collect(Collectors.toSet());
         Map<Integer, List<Anh>> images = productIds.isEmpty() ? Map.of()
                 : anhRepo.findByProductIds(productIds).stream()
-                .collect(Collectors.groupingBy(a -> a.getSanPham().getId()));
+                  .collect(Collectors.groupingBy(a -> a.getSanPham().getId()));
 
         List<CartLineResponse> out = new ArrayList<>();
         for (Integer id : qty.keySet()) {
@@ -64,8 +64,8 @@ public class GioHangService {
                     new StoreProductResponse.Mau(v.getMauSac().getMaMau(), v.getMauSac().getTenMau(),
                             v.getMauSac().getMaHex() != null ? v.getMauSac().getMaHex() : "#cccccc"),
                     v.getKichThuoc().getTenKichThuoc(),
-                    v.getGiaBanBanDau() != null ? v.getGiaBanBanDau() : v.getGiaBan(),
                     v.getGiaBan(),
+                    GiaKhuyenMaiService.giaSauKhuyenMai(v, java.time.LocalDate.now()),
                     v.getSoLuong() != null ? v.getSoLuong() : 0,
                     ok,
                     pickImage(images.getOrDefault(v.getSanPham().getId(), List.of()), v.getMauSac().getId())));
@@ -94,8 +94,8 @@ public class GioHangService {
         Map<Integer, Integer> qty = gop(items);
         Set<Integer> valid = qty.isEmpty() ? Set.of()
                 : ctRepo.findAllByIdWithDetails(qty.keySet()).stream()
-                .filter(v -> Boolean.TRUE.equals(v.getTrangThai()) && Boolean.TRUE.equals(v.getSanPham().getTrangThai()))
-                .map(SanPhamChiTiet::getId).collect(Collectors.toSet());
+                  .filter(v -> Boolean.TRUE.equals(v.getTrangThai()) && Boolean.TRUE.equals(v.getSanPham().getTrangThai()))
+                  .map(SanPhamChiTiet::getId).collect(Collectors.toSet());
 
         ghRepo.deleteByKhachHang(idKhach);
         List<GioHangChiTiet> rows = qty.entrySet().stream()

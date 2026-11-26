@@ -40,10 +40,19 @@ public class SanPhamAdminService {
 
     @Transactional
     public SanPhamAdminResponse create(SanPhamRequest r) {
-        if (spRepo.existsByMaAo(r.maAo().trim())) throw new RuntimeException("Mã sản phẩm đã tồn tại");
         SanPham sp = new SanPham();
         applyProduct(sp, r);
-        spRepo.save(sp);
+
+        // Lưu mã tạm để database cấp IDENTITY trước; mã chính thức được sinh từ ID này.
+        // Mã tạm chỉ tồn tại trong transaction và không được trả ra API.
+        sp.setMaAo("TMP-" + UUID.randomUUID().toString().replace("-", ""));
+        spRepo.saveAndFlush(sp);
+
+        String generatedCode = generateProductCode(sp.getId());
+        sp.setMaAo(generatedCode);
+        spRepo.saveAndFlush(sp);
+
+        // Mã biến thể được tạo sau khi mã sản phẩm chính thức đã có.
         syncVariants(sp, r);
         return getOne(sp.getId());
     }
@@ -51,7 +60,7 @@ public class SanPhamAdminService {
     @Transactional
     public SanPhamAdminResponse update(Integer id, SanPhamRequest r) {
         SanPham sp = spRepo.findById(id).orElseThrow(() -> new RuntimeException("Không tìm thấy sản phẩm"));
-        if (spRepo.existsByMaAoAndIdNot(r.maAo().trim(), id)) throw new RuntimeException("Mã sản phẩm đã tồn tại");
+        // Mã sản phẩm được sinh tự động và giữ nguyên trong mọi lần cập nhật.
         applyProduct(sp, r);
         spRepo.save(sp);
         syncVariants(sp, r);
@@ -87,7 +96,6 @@ public class SanPhamAdminService {
             v = ctRepo.findById(variantId).orElseThrow(() -> new RuntimeException("Không tìm thấy biến thể"));
             if (!v.getSanPham().getId().equals(productId)) throw new RuntimeException("Biến thể không thuộc sản phẩm");
         }
-        if (r.giaBan().compareTo(r.giaBanBanDau()) > 0) throw new RuntimeException("Giá bán không được lớn hơn giá niêm yết");
         MauSac m = mauRepo.findById(r.idMau()).orElseThrow(() -> new RuntimeException("Màu không tồn tại"));
         KichThuoc k = sizeRepo.findById(r.idKichThuoc()).orElseThrow(() -> new RuntimeException("Kích thước không tồn tại"));
         boolean duplicated = ctRepo.findAllByProductId(productId).stream().anyMatch(other ->
@@ -117,8 +125,18 @@ public class SanPhamAdminService {
 
     // ---------------------------------------------------------------
 
+    private String generateProductCode(Integer productId) {
+        String baseCode = "SP" + String.format(Locale.ROOT, "%04d", productId);
+        String candidate = baseCode;
+        int suffix = 1;
+        // Tránh đụng mã với dữ liệu cũ được nhập thủ công trước khi bật tự sinh.
+        while (spRepo.existsByMaAo(candidate)) {
+            candidate = baseCode + "-" + suffix++;
+        }
+        return candidate;
+    }
+
     private void applyProduct(SanPham sp, SanPhamRequest r) {
-        sp.setMaAo(r.maAo().trim());
         sp.setTenAo(r.tenAo().trim());
         sp.setMoTa(r.moTa());
         sp.setTrangThai(r.trangThai() != null ? r.trangThai() : true);
@@ -143,8 +161,6 @@ public class SanPhamAdminService {
 
         Set<String> kept = new HashSet<>();
         for (SanPhamRequest.BienTheRequest b : r.bienThe()) {
-            if (b.giaBan().compareTo(b.giaBanBanDau()) > 0)
-                throw new RuntimeException("Giá bán không được lớn hơn giá niêm yết");
             String key = b.idMau() + "-" + b.idKichThuoc();
             if (!kept.add(key)) throw new RuntimeException("Có biến thể bị trùng màu và kích thước");
 
@@ -202,6 +218,7 @@ public class SanPhamAdminService {
                                                                                                           v.getMauSac().getMaHex() != null ? v.getMauSac().getMaHex() : "#cccccc",
                                                                                                           v.getKichThuoc().getId(), v.getKichThuoc().getTenKichThuoc(),
                                                                                                           v.getGiaBanBanDau(), v.getGiaBan(),
+                                                                                                          GiaKhuyenMaiService.dangApDung(v.getKhuyenMai(), java.time.LocalDate.now()) ? v.getKhuyenMai().getPhanTramGiam() : null,
                                                                                                           v.getSoLuong(), v.getTrangThai(), v.getMaAoChiTiet())).toList();
 
         return new SanPhamAdminResponse(

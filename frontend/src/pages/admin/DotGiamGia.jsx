@@ -415,8 +415,8 @@ export default function DotGiamGia() {
                                 { title: 'Kích cỡ', dataIndex: 'tenKichThuoc' },
                                 { title: 'Chất liệu', dataIndex: 'tenChatLieu' },
                                 {
-                                    title: 'Giá gốc',
-                                    dataIndex: 'giaBanBanDau',
+                                    title: 'Giá bán hiện tại',
+                                    dataIndex: 'giaBan',
                                     render: (v) => (
                                         <span style={{ textDecoration: 'line-through', color: '#888' }}>
                                             {formatVND(v)}
@@ -427,7 +427,7 @@ export default function DotGiamGia() {
                                     title: `Giá sau giảm (${phanTramValue}%)`,
                                     key: 'giaSauGiam',
                                     render: (_, r) => {
-                                        const after = Math.round(Number(r.giaBanBanDau) * (1 - Number(phanTramValue) / 100))
+                                        const after = Math.round(Number(r.giaBan) * (1 - Number(phanTramValue) / 100))
                                         return <b style={{ color: '#cf1322' }}>{formatVND(after)}</b>
                                     },
                                 },

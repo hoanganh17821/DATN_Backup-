@@ -11,7 +11,7 @@ import java.math.BigDecimal;
 import java.util.List;
 
 public record SanPhamRequest(
-        @NotBlank(message = "Mã sản phẩm không được để trống") String maAo,
+        String maAo, // Không dùng để tạo/cập nhật mã; mã được Backend tự sinh.
         @NotBlank(message = "Tên sản phẩm không được để trống") String tenAo,
         String moTa,
         Integer idThuongHieu,   // bỏ trống = dùng thương hiệu đầu tiên
@@ -23,7 +23,7 @@ public record SanPhamRequest(
     public record BienTheRequest(
             @NotNull(message = "Thiếu màu") Integer idMau,
             @NotNull(message = "Thiếu kích thước") Integer idKichThuoc,
-            @NotNull(message = "Thiếu giá niêm yết") @DecimalMin(value = "0", message = "Giá không được âm") BigDecimal giaBanBanDau,
+            @NotNull(message = "Thiếu giá gốc ban đầu") @DecimalMin(value = "0", message = "Giá không được âm") BigDecimal giaBanBanDau,
             @NotNull(message = "Thiếu giá bán") @DecimalMin(value = "0", message = "Giá không được âm") BigDecimal giaBan,
             @NotNull(message = "Thiếu số lượng") @Min(value = 0, message = "Số lượng không được âm") Integer soLuong,
             Boolean trangThai

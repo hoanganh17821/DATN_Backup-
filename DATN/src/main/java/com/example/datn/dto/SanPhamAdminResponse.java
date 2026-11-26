@@ -26,7 +26,7 @@ public record SanPhamAdminResponse(
             Integer id,
             Integer idMau, String tenMau, String hex,
             Integer idKichThuoc, String tenKichThuoc,
-            BigDecimal giaBanBanDau, BigDecimal giaBan,
+            BigDecimal giaBanBanDau, BigDecimal giaBan, BigDecimal phanTramKhuyenMai,
             Integer soLuong, Boolean trangThai, String maAoChiTiet
     ) {}
 }

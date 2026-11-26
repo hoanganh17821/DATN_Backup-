@@ -45,22 +45,37 @@ export default function SanPhamView() {
     const saveVariant = async () => {
         try {
             const body = await variantForm.validateFields()
-            setSaving(true)
-            const endpoint = `/admin/san-pham/${id}/bien-the`
-            if (variantModal === 'new') await api.post(endpoint, body)
-            else await api.put(`${endpoint}/${variantModal.id}`, body)
-            let failedUploads = 0
-            for (const file of uploadFiles) {
-                const fd = new FormData()
-                fd.append('file', file)
-                fd.append('idMau', String(body.idMau))
-                try { await api.post(`/admin/san-pham/${id}/anh`, fd) }
-                catch { failedUploads += 1 }
-            }
-            if (failedUploads) message.warning(`Đã lưu biến thể, nhưng ${failedUploads}/${uploadFiles.length} ảnh tải lên thất bại (mỗi màu tối đa 8 ảnh)`)
-            if (!failedUploads) message.success(variantModal === 'new' ? 'Đã thêm biến thể và ảnh' : 'Đã cập nhật biến thể và ảnh')
-            setVariantModal(null)
-            await load()
+            modal.confirm({
+                title: variantModal === 'new' ? 'Xác nhận thêm biến thể?' : 'Xác nhận cập nhật biến thể?',
+                content: variantModal === 'new'
+                    ? 'Bạn có chắc chắn muốn thêm biến thể này vào sản phẩm?'
+                    : 'Bạn có chắc chắn muốn lưu thay đổi của biến thể này?',
+                okText: variantModal === 'new' ? 'Xác nhận thêm' : 'Xác nhận cập nhật',
+                cancelText: 'Kiểm tra lại',
+                onOk: async () => {
+                    setSaving(true)
+                    try {
+                        const endpoint = `/admin/san-pham/${id}/bien-the`
+                        if (variantModal === 'new') await api.post(endpoint, body)
+                        else await api.put(`${endpoint}/${variantModal.id}`, body)
+                        let failedUploads = 0
+                        for (const file of uploadFiles) {
+                            const fd = new FormData()
+                            fd.append('file', file)
+                            fd.append('idMau', String(body.idMau))
+                            try { await api.post(`/admin/san-pham/${id}/anh`, fd) }
+                            catch { failedUploads += 1 }
+                        }
+                        if (failedUploads) message.warning(`Đã lưu biến thể, nhưng ${failedUploads}/${uploadFiles.length} ảnh tải lên thất bại (mỗi màu tối đa 8 ảnh)`)
+                        if (!failedUploads) message.success(variantModal === 'new' ? 'Đã thêm biến thể và ảnh' : 'Đã cập nhật biến thể và ảnh')
+                        setVariantModal(null)
+                        await load()
+                    } catch (e) {
+                        message.error(e.response?.data?.message || 'Không thể lưu biến thể')
+                        throw e
+                    } finally { setSaving(false) }
+                },
+            })
         } catch (e) {
             if (!e?.errorFields) message.error(e.response?.data?.message || 'Không thể lưu biến thể')
         } finally { setSaving(false) }
@@ -158,7 +173,7 @@ export default function SanPhamView() {
         { title: 'MÀU SẮC', dataIndex: 'tenMau', width: 115, render: (text, item) => <Space size={6}><span style={{ display: 'inline-block', width: 13, height: 13, borderRadius: '50%', border: '1px solid #d9d9d9', background: item.hex || '#ddd' }} />{text || '—'}</Space> },
         { title: 'KÍCH CỠ', dataIndex: 'tenKichThuoc', width: 100, align: 'center' },
         { title: 'GIÁ BÁN', dataIndex: 'giaBan', width: 120, align: 'right', render: money },
-        { title: 'GIẢM', width: 90, align: 'center', render: (_, v) => Number(v.giaBanBanDau) > Number(v.giaBan) ? `${Math.round((1 - Number(v.giaBan) / Number(v.giaBanBanDau)) * 100)}%` : '—' },
+        { title: 'KHUYẾN MÃI', width: 110, align: 'center', render: (_, v) => v.phanTramKhuyenMai != null ? `${v.phanTramKhuyenMai}%` : '—' },
         { title: 'TỒN KHO', dataIndex: 'soLuong', width: 100, align: 'center', render: v => <b>{v ?? 0}</b> },
         { title: 'TRẠNG THÁI', dataIndex: 'trangThai', width: 135, align: 'center', render: active => <Tag style={{ background: active ? NAVY : '#98a2b3', color: '#fff', border: 0, borderRadius: 20, margin: 0 }}>{active ? 'Kinh doanh' : 'Ngừng bán'}</Tag> },
         { title: 'HÀNH ĐỘNG', width: 115, align: 'center', render: (_, item) => <Space size={2}>
@@ -220,7 +235,7 @@ export default function SanPhamView() {
                     <Col xs={24} sm={12}><div style={{ marginBottom: 5 }}>Trạng thái</div><Input value={viewVariant.trangThai ? 'Kinh doanh' : 'Ngừng bán'} readOnly /></Col>
                     <Col xs={24} sm={12}><div style={{ marginBottom: 5 }}>Màu sắc</div><Input value={viewVariant.tenMau || '—'} readOnly /></Col>
                     <Col xs={24} sm={12}><div style={{ marginBottom: 5 }}>Kích cỡ</div><Input value={viewVariant.tenKichThuoc || '—'} readOnly /></Col>
-                    <Col xs={24} sm={8}><div style={{ marginBottom: 5 }}>Giá niêm yết</div><Input value={money(viewVariant.giaBanBanDau)} readOnly /></Col>
+                    <Col xs={24} sm={8}><div style={{ marginBottom: 5 }}>Giá gốc ban đầu</div><Input value={money(viewVariant.giaBanBanDau)} readOnly /></Col>
                     <Col xs={24} sm={8}><div style={{ marginBottom: 5 }}>Giá bán</div><Input value={money(viewVariant.giaBan)} readOnly /></Col>
                     <Col xs={24} sm={8}><div style={{ marginBottom: 5 }}>Số lượng tồn</div><Input value={String(viewVariant.soLuong ?? 0)} readOnly /></Col>
                 </Row>
@@ -254,7 +269,7 @@ export default function SanPhamView() {
                     <Col xs={24} sm={12}><Form.Item name="idKichThuoc" label="Kích cỡ" rules={[{ required: true, message: 'Chọn kích cỡ' }]}>
                         <Select placeholder="Chọn kích cỡ" options={catalog.kichThuoc.map(k => ({ value: k.id, label: k.tenKichThuoc }))} />
                     </Form.Item></Col>
-                    <Col xs={24} sm={8}><Form.Item name="giaBanBanDau" label="Giá niêm yết / Giá nhập" rules={[{ required: true, message: 'Nhập giá' }]}>
+                    <Col xs={24} sm={8}><Form.Item name="giaBanBanDau" label="Giá gốc ban đầu" rules={[{ required: true, message: 'Nhập giá' }]}>
                         <InputNumber min={0} style={{ width: '100%' }} />
                     </Form.Item></Col>
                     <Col xs={24} sm={8}><Form.Item name="giaBan" label="Giá bán" rules={[{ required: true, message: 'Nhập giá bán' }]}>
@@ -292,7 +307,12 @@ export default function SanPhamView() {
                 {uploadFiles.map((file, index) => (
                     <div key={`${file.name}-${file.lastModified}-${index}`} style={{ width: 104, position: 'relative' }}>
                         <Image src={previewUrls[index]} width={104} height={112} style={{ objectFit: 'cover', borderRadius: 8, border: '1px solid #e5e7eb' }} />
-                        <Button danger size="small" icon={<DeleteOutlined />} disabled={saving} title="Bỏ ảnh vừa chọn" onClick={() => setUploadFiles(prev => prev.filter((_, i) => i !== index))} style={{ width: '100%', marginTop: 5 }}>Bỏ ảnh</Button>
+                        <Button danger size="small" icon={<DeleteOutlined />} disabled={saving} title="Bỏ ảnh vừa chọn" onClick={() => modal.confirm({
+                            title: 'Bỏ ảnh đã chọn?',
+                            content: 'Ảnh này sẽ bị loại khỏi danh sách tải lên khi lưu biến thể.',
+                            okText: 'Bỏ ảnh', cancelText: 'Giữ lại', okType: 'danger',
+                            onOk: () => setUploadFiles(prev => prev.filter((_, i) => i !== index)),
+                        })} style={{ width: '100%', marginTop: 5 }}>Bỏ ảnh</Button>
                     </div>
                 ))}
                 <label htmlFor="variant-photo-picker" style={{ width: 104, height: 112, border: '1px dashed #9aa5b7', background: '#f7f8fa', borderRadius: 8, display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', cursor: 'pointer', color: NAVY, gap: 8 }}>

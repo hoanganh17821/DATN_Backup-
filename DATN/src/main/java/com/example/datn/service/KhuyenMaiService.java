@@ -11,7 +11,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.HashSet;
 import java.util.List;
@@ -103,18 +102,10 @@ public class KhuyenMaiService {
     public KhuyenMaiResponse toggleStatus(Integer id) {
         KhuyenMai entity = khuyenMaiRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy đợt giảm giá"));
-        boolean newStatus = !Boolean.TRUE.equals(entity.getTrangThai());
-        entity.setTrangThai(newStatus);
+        entity.setTrangThai(!Boolean.TRUE.equals(entity.getTrangThai()));
         KhuyenMai saved = khuyenMaiRepository.save(entity);
-
-        List<SanPhamChiTiet> allVariants = sanPhamChiTietRepository.findAllForAdmin();
-        for (SanPhamChiTiet v : allVariants) {
-            if (v.getKhuyenMai() != null && v.getKhuyenMai().getId().equals(id)) {
-                recalculateVariantPrice(v, saved);
-                sanPhamChiTietRepository.save(v);
-            }
-        }
-        return toResponse(saved, allVariants);
+        // Không ghi giá khuyến mãi vào giaBan. Giá khuyến mãi được tính khi trả dữ liệu/đặt hàng.
+        return toResponse(saved, sanPhamChiTietRepository.findAllForAdmin());
     }
 
     private void applyPromotionToVariants(KhuyenMai km, List<Integer> selectedVariantIds) {
@@ -126,29 +117,14 @@ public class KhuyenMaiService {
             boolean shouldBeInThisPromo = selectedSet.contains(v.getId());
 
             if (shouldBeInThisPromo) {
+                // Chỉ gắn quan hệ khuyến mãi; tuyệt đối không thay đổi giá bán hiện tại.
                 v.setKhuyenMai(km);
-                recalculateVariantPrice(v, km);
                 sanPhamChiTietRepository.save(v);
             } else if (currentlyInThisPromo) {
+                // Bỏ khỏi chương trình thì chỉ gỡ quan hệ, không khôi phục về giaBanBanDau.
                 v.setKhuyenMai(null);
-                v.setGiaBan(v.getGiaBanBanDau());
                 sanPhamChiTietRepository.save(v);
             }
-        }
-    }
-
-    private void recalculateVariantPrice(SanPhamChiTiet v, KhuyenMai km) {
-        LocalDate today = LocalDate.now();
-        boolean isActive = Boolean.TRUE.equals(km.getTrangThai()) && !today.isAfter(km.getNgayKetThuc());
-
-        if (isActive && km.getPhanTramGiam() != null && km.getPhanTramGiam().compareTo(BigDecimal.ZERO) > 0) {
-            BigDecimal discount = v.getGiaBanBanDau()
-                    .multiply(km.getPhanTramGiam())
-                    .divide(ONE_HUNDRED, 0, RoundingMode.HALF_UP);
-            BigDecimal newPrice = v.getGiaBanBanDau().subtract(discount).max(BigDecimal.ZERO);
-            v.setGiaBan(newPrice);
-        } else {
-            v.setGiaBan(v.getGiaBanBanDau());
         }
     }
 

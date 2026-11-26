@@ -51,6 +51,7 @@ public class TimKiemSanPhamService {
                   join fetch v.mauSac m
                   join fetch v.kichThuoc k
                   left join fetch v.chatLieu cl
+                  left join fetch v.khuyenMai km
                 where v.trangThai = true and sp.trangThai = true
                 """);
         Map<String, Object> params = new HashMap<>();
@@ -64,7 +65,9 @@ public class TimKiemSanPhamService {
         if (giaTu != null) { jpql.append(" and v.giaBan >= :giaTu"); params.put("giaTu", giaTu); }
         if (giaDen != null) { jpql.append(" and v.giaBan <= :giaDen"); params.put("giaDen", giaDen); }
         if (conHang) jpql.append(" and v.soLuong > 0");
-        if (khuyenMai) jpql.append(" and v.giaBan < v.giaBanBanDau");
+        if (khuyenMai) jpql.append(" and km is not null and km.trangThai = true"
+                + " and km.ngayBatDau <= current_date and km.ngayKetThuc >= current_date"
+                + " and km.phanTramGiam > 0");
         jpql.append(" order by sp.id, m.id, k.id");
 
         TypedQuery<SanPhamChiTiet> query = em.createQuery(jpql.toString(), SanPhamChiTiet.class);
@@ -127,7 +130,7 @@ public class TimKiemSanPhamService {
         Set<Integer> ids = slice.stream().map(this::id).collect(Collectors.toSet());
         Map<Integer, List<Anh>> images = ids.isEmpty() ? Map.of()
                 : anhRepo.findByProductIds(ids).stream()
-                .collect(Collectors.groupingBy(a -> a.getSanPham().getId()));
+                  .collect(Collectors.groupingBy(a -> a.getSanPham().getId()));
 
         List<StoreProductResponse> items = slice.stream()
                 .map(g -> store.toResponse(g, images.getOrDefault(id(g), List.of())))

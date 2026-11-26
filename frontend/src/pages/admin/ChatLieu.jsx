@@ -31,7 +31,7 @@ const styles = `
 `
 
 export default function ChatLieu() {
-    const { message } = App.useApp()
+    const { message, modal } = App.useApp()
     const [rows, setRows] = useState([])
     const [loading, setLoading] = useState(false)
     const [open, setOpen] = useState(false)
@@ -64,15 +64,25 @@ export default function ChatLieu() {
     const submit = async () => {
         let values
         try { values = await form.validateFields() } catch { return }
-        setSaving(true)
-        try {
-            if (editing) await api.put(`/admin/chat-lieu/${editing.id}`, values)
-            else await api.post('/admin/chat-lieu', values)
-            message.success(editing ? 'Cập nhật chất liệu thành công' : 'Thêm chất liệu thành công')
-            setOpen(false)
-            await load()
-        } catch (err) { message.error(err.response?.data?.message || err.response?.data?.error || 'Không lưu được chất liệu') }
-        finally { setSaving(false) }
+        modal.confirm({
+            title: editing ? 'Xác nhận sửa chất liệu?' : 'Xác nhận thêm chất liệu?',
+            content: editing ? 'Bạn có chắc chắn muốn lưu thay đổi này?' : 'Bạn có chắc chắn muốn thêm chất liệu mới?',
+            okText: editing ? 'Xác nhận sửa' : 'Xác nhận thêm',
+            cancelText: 'Kiểm tra lại',
+            onOk: async () => {
+                setSaving(true)
+                try {
+                    if (editing) await api.put(`/admin/chat-lieu/${editing.id}`, values)
+                    else await api.post('/admin/chat-lieu', values)
+                    message.success(editing ? 'Cập nhật chất liệu thành công' : 'Thêm chất liệu thành công')
+                    setOpen(false)
+                    await load()
+                } catch (err) {
+                    message.error(err.response?.data?.message || err.response?.data?.error || 'Không thể lưu dữ liệu')
+                    throw err
+                } finally { setSaving(false) }
+            },
+        })
     }
     const columns = [
         { title: 'STT', width: 70, align: 'center', render: (_, __, i) => (page - 1) * pageSize + i + 1 },

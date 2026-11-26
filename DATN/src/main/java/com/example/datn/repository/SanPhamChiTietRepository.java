@@ -19,6 +19,7 @@ public interface SanPhamChiTietRepository extends JpaRepository<SanPhamChiTiet, 
           join fetch v.mauSac m
           join fetch v.kichThuoc k
           left join fetch v.chatLieu
+          left join fetch v.khuyenMai
         where v.trangThai = true and sp.trangThai = true
         order by sp.id, m.id, k.id
         """)
@@ -31,6 +32,7 @@ public interface SanPhamChiTietRepository extends JpaRepository<SanPhamChiTiet, 
           join fetch v.mauSac m
           join fetch v.kichThuoc k
           left join fetch v.chatLieu
+          left join fetch v.khuyenMai
         where v.trangThai = true and sp.trangThai = true and sp.id = :idAo
         order by m.id, k.id
         """)
@@ -43,6 +45,7 @@ public interface SanPhamChiTietRepository extends JpaRepository<SanPhamChiTiet, 
           join fetch v.mauSac m
           join fetch v.kichThuoc k
           left join fetch v.chatLieu
+          left join fetch v.khuyenMai
         order by sp.id, m.id, k.id
         """)
     List<SanPhamChiTiet> findAllForAdmin();
@@ -53,6 +56,7 @@ public interface SanPhamChiTietRepository extends JpaRepository<SanPhamChiTiet, 
           join fetch v.mauSac m
           join fetch v.kichThuoc k
           left join fetch v.chatLieu
+          left join fetch v.khuyenMai
         where sp.id = :idAo
         order by m.id, k.id
         """)
@@ -63,6 +67,7 @@ public interface SanPhamChiTietRepository extends JpaRepository<SanPhamChiTiet, 
           join fetch v.sanPham sp
           join fetch v.mauSac
           join fetch v.kichThuoc
+          left join fetch v.khuyenMai
         where v.id in :ids
         """)
     List<SanPhamChiTiet> findAllByIdWithDetails(@Param("ids") Collection<Integer> ids);

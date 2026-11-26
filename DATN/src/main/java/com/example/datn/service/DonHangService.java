@@ -89,7 +89,7 @@ public class DonHangService {
             ct.setHoaDon(hd);
             ct.setSanPhamChiTiet(d.v());
             ct.setSoLuong(d.soLuong());
-            ct.setDonGia(d.v().getGiaBan());          // giá tại thời điểm mua
+            ct.setDonGia(GiaKhuyenMaiService.giaSauKhuyenMai(d.v(), LocalDate.now())); // giá sau khuyến mãi tại thời điểm mua
             chiTiet.add(ct);
         }
         hdctRepo.saveAll(chiTiet);
@@ -124,7 +124,7 @@ public class DonHangService {
                 throw new RuntimeException(ten(v) + (ton == 0 ? " đã hết hàng" : " chỉ còn " + ton + " sản phẩm"));
             }
             dong.add(new Dong(v, e.getValue()));
-            truoc = truoc.add(v.getGiaBan().multiply(BigDecimal.valueOf(e.getValue())));
+            truoc = truoc.add(GiaKhuyenMaiService.giaSauKhuyenMai(v, LocalDate.now()).multiply(BigDecimal.valueOf(e.getValue())));
         }
 
         GiamGia gg = null;

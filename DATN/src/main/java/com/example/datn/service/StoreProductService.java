@@ -47,7 +47,7 @@ public class StoreProductService {
                 .toList();
     }
 
-     StoreProductResponse toResponse(List<SanPhamChiTiet> vs, List<Anh> images) {
+    StoreProductResponse toResponse(List<SanPhamChiTiet> vs, List<Anh> images) {
         SanPham sp = vs.get(0).getSanPham();
         ChatLieu cl = vs.get(0).getChatLieu();
 
@@ -58,8 +58,8 @@ public class StoreProductService {
                         v.getMauSac().getTenMau(),
                         v.getMauSac().getMaHex() != null ? v.getMauSac().getMaHex() : "#cccccc"),
                 v.getKichThuoc().getTenKichThuoc(),
-                v.getGiaBanBanDau() != null ? v.getGiaBanBanDau() : v.getGiaBan(),
                 v.getGiaBan(),
+                GiaKhuyenMaiService.giaSauKhuyenMai(v, java.time.LocalDate.now()),
                 v.getSoLuong() != null ? v.getSoLuong() : 0,
                 v.getAnhUrl()
         )).toList();

@@ -33,11 +33,12 @@ const mauSacStyles = `
 `
 
 export default function MauSac() {
-    const { message } = App.useApp()
+    const { message, modal } = App.useApp()
     const [data, setData] = useState([])
     const [loading, setLoading] = useState(false)
     const [open, setOpen] = useState(false)
     const [editing, setEditing] = useState(null)
+    const [saving, setSaving] = useState(false)
     const [search, setSearch] = useState('')
     const [status, setStatus] = useState('all')
     const [page, setPage] = useState(1)
@@ -69,15 +70,25 @@ export default function MauSac() {
         const values = await form.validateFields()
         const hex = typeof values.maHex === 'string' ? values.maHex : values.maHex?.toHexString()
         const body = { ...values, maHex: hex }
-        try {
-            if (editing) await api.put(`/admin/mau-sac/${editing.id}`, body)
-            else await api.post('/admin/mau-sac', body)
-            message.success(editing ? 'Cập nhật thành công' : 'Thêm mới thành công')
-            setOpen(false)
-            load()
-        } catch (e) {
-            message.error(e.response?.data?.message ?? 'Có lỗi xảy ra')
-        }
+        modal.confirm({
+            title: editing ? 'Xác nhận sửa màu sắc?' : 'Xác nhận thêm màu sắc?',
+            content: editing ? 'Bạn có chắc chắn muốn lưu thay đổi này?' : 'Bạn có chắc chắn muốn thêm màu sắc mới?',
+            okText: editing ? 'Xác nhận sửa' : 'Xác nhận thêm',
+            cancelText: 'Kiểm tra lại',
+            onOk: async () => {
+                setSaving(true)
+                try {
+                    if (editing) await api.put(`/admin/mau-sac/${editing.id}`, body)
+                    else await api.post('/admin/mau-sac', body)
+                    message.success(editing ? 'Cập nhật thành công' : 'Thêm mới thành công')
+                    setOpen(false)
+                    await load()
+                } catch (e) {
+                    message.error(e.response?.data?.message ?? 'Có lỗi xảy ra')
+                    throw e
+                } finally { setSaving(false) }
+            },
+        })
     }
 
 
