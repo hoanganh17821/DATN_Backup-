@@ -4,7 +4,7 @@ import com.example.datn.dto.*;
 import com.example.datn.entity.*;
 import com.example.datn.repository.*;
 import lombok.RequiredArgsConstructor;
-import org.springframework.beans.factory.annotation.Value;
+
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -15,6 +15,8 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
+import com.example.datn.config.PaymentConfig;
 
 @Service
 @RequiredArgsConstructor
@@ -29,30 +31,34 @@ public class DonHangService {
     private final KhachHangRepository khRepo;
     private final DiaChiRepository diaChiRepo;
     private final GioHangChiTietRepository ghRepo;
+    private final PaymentConfig paymentCfg;
+    private final ShippingService shippingService;
 
-    @Value("${app.shipping.fee:30000}")
-    private BigDecimal shippingFee;
-    @Value("${app.shipping.free-from:500000}")
-    private BigDecimal freeFrom;
+
 
     private record Dong(SanPhamChiTiet v, int soLuong) {}
     private record Tinh(List<Dong> dong, BigDecimal truoc, BigDecimal giam, BigDecimal ship,
-                        BigDecimal tong, GiamGia giamGia) {}
+                        BigDecimal tong, GiamGia giamGia, Double km, boolean shipTamTinh) {}
 
     @Transactional(readOnly = true)
     public BaoGiaResponse baoGia(BaoGiaRequest r) {
-        Tinh t = tinh(r.items(), r.maGiamGia());
+        Tinh t = tinh(r.items(), r.maGiamGia(), r.duong(), r.xaPhuong(), r.quanHuyen(), r.tinhThanhPho());
         return new BaoGiaResponse(t.truoc(), t.giam(), t.ship(), t.tong(),
-                t.giamGia() == null ? null : t.giamGia().getMaGiamGia());
+                t.giamGia() == null ? null : t.giamGia().getMaGiamGia(), t.km(), t.shipTamTinh());
     }
 
     @Transactional
     public DatHangResponse dat(Integer idKhach, DatHangRequest r) {
+        boolean qr = "QR".equals(r.phuongThuc());
+        if (qr && !paymentCfg.daCauHinh()) {
+            throw new RuntimeException("Cửa hàng chưa bật thanh toán QR, vui lòng chọn thanh toán khi nhận hàng");
+        }
+
         KhachHang kh = khRepo.findById(idKhach)
                 .filter(k -> Boolean.TRUE.equals(k.getTrangThai()))
                 .orElseThrow(() -> new RuntimeException("Tài khoản không hợp lệ"));
 
-        Tinh t = tinh(r.items(), r.maGiamGia());     // kiểm tra tồn kho, mã giảm giá và tính tiền ở server
+        Tinh t = tinh(r.items(), r.maGiamGia(), r.duong(), r.xaPhuong(), r.quanHuyen(), r.tinhThanhPho());
 
         // Trừ tồn kho theo thứ tự mã tăng dần (tránh khóa chéo giữa các đơn). Không đủ hàng thì cả đơn bị hủy.
         for (Dong d : t.dong()) {
@@ -70,10 +76,11 @@ public class DonHangService {
         hd.setGiamGia(t.giamGia());
         hd.setTenNguoiNhan(r.tenNguoiNhan().trim());
         hd.setSdtNguoiNhan(r.sdtNguoiNhan().replaceAll("\\s+", ""));
-        hd.setDiaChiGiaoHang(String.join(", ", r.duong().trim(), r.xaPhuong().trim(),
-                r.quanHuyen().trim(), r.tinhThanhPho().trim()));
-        hd.setPhuongThucThanhToan(COD);
-        hd.setTrangThaiThanhToan("Chưa thanh toán");
+        hd.setDiaChiGiaoHang(Stream.of(r.duong(), r.xaPhuong(), r.quanHuyen(), r.tinhThanhPho())
+                .filter(x -> x != null && !x.isBlank()).map(String::trim).collect(Collectors.joining(", ")));
+        hd.setPhuongThucThanhToan(qr ? ThanhToanService.QR : COD);
+        hd.setPhuongThucThanhToanOnline(qr ? "VietQR" : null);
+        hd.setTrangThaiThanhToan(qr ? ThanhToanService.CHO_THANH_TOAN : "Chưa thanh toán");
         hd.setTienTruocGiam(t.truoc());
         hd.setTienGiamGia(t.giam());
         hd.setPhiGiaoHang(t.ship());
@@ -89,7 +96,7 @@ public class DonHangService {
             ct.setHoaDon(hd);
             ct.setSanPhamChiTiet(d.v());
             ct.setSoLuong(d.soLuong());
-            ct.setDonGia(GiaKhuyenMaiService.giaSauKhuyenMai(d.v(), LocalDate.now())); // giá sau khuyến mãi tại thời điểm mua
+            ct.setDonGia(d.v().getGiaBan());          // giá tại thời điểm mua
             chiTiet.add(ct);
         }
         hdctRepo.saveAll(chiTiet);
@@ -102,7 +109,8 @@ public class DonHangService {
 
     // ---------------------------------------------------------------
 
-    private Tinh tinh(List<CartItemRequest> items, String maGiamGia) {
+    private Tinh tinh(List<CartItemRequest> items, String maGiamGia,
+                      String duong, String xaPhuong, String quanHuyen, String tinhThanhPho) {
         if (items == null || items.isEmpty()) throw new RuntimeException("Giỏ hàng trống");
 
         Map<Integer, Integer> qty = new TreeMap<>();        // TreeMap = đã sắp theo mã
@@ -124,7 +132,7 @@ public class DonHangService {
                 throw new RuntimeException(ten(v) + (ton == 0 ? " đã hết hàng" : " chỉ còn " + ton + " sản phẩm"));
             }
             dong.add(new Dong(v, e.getValue()));
-            truoc = truoc.add(GiaKhuyenMaiService.giaSauKhuyenMai(v, LocalDate.now()).multiply(BigDecimal.valueOf(e.getValue())));
+            truoc = truoc.add(v.getGiaBan().multiply(BigDecimal.valueOf(e.getValue())));
         }
 
         GiamGia gg = null;
@@ -136,9 +144,11 @@ public class DonHangService {
             giam = tinhGiam(gg, truoc);
         }
 
-        BigDecimal ship = truoc.compareTo(freeFrom) >= 0 ? BigDecimal.ZERO : shippingFee;
+        // Phí ship tính ở server theo khoảng cách từ cửa hàng (miễn phí nếu đủ điều kiện)
+        ShippingService.PhiShip ps = shippingService.tinhPhi(truoc, duong, xaPhuong, quanHuyen, tinhThanhPho);
+        BigDecimal ship = ps.phi();
         BigDecimal tong = truoc.subtract(giam).add(ship);
-        return new Tinh(dong, s2(truoc), s2(giam), s2(ship), s2(tong), gg);
+        return new Tinh(dong, s2(truoc), s2(giam), s2(ship), s2(tong), gg, ps.km(), ps.tamTinh());
     }
 
     private void kiemTraMa(GiamGia g, BigDecimal truoc) {
@@ -163,15 +173,16 @@ public class DonHangService {
     }
 
     private void saveAddress(Integer idKhach, DatHangRequest r) {
+        String quan = r.quanHuyen() == null ? "" : r.quanHuyen().trim();     // cột quan_huyen không cho NULL
         List<DiaChi> saved = diaChiRepo.findByIdKhachHangOrderByMacDinhDescIdAsc(idKhach);
         boolean dup = saved.stream().anyMatch(d ->
-                eq(d.getTinhThanhPho(), r.tinhThanhPho()) && eq(d.getQuanHuyen(), r.quanHuyen())
+                eq(d.getTinhThanhPho(), r.tinhThanhPho()) && eq(d.getQuanHuyen(), quan)
                         && eq(d.getXaPhuong(), r.xaPhuong()) && eq(d.getDuong(), r.duong()));
         if (dup) return;
         DiaChi d = new DiaChi();
         d.setIdKhachHang(idKhach);
         d.setTinhThanhPho(r.tinhThanhPho().trim());
-        d.setQuanHuyen(r.quanHuyen().trim());
+        d.setQuanHuyen(quan);
         d.setXaPhuong(r.xaPhuong().trim());
         d.setDuong(r.duong().trim());
         d.setMacDinh(saved.isEmpty());               // địa chỉ đầu tiên làm mặc định
@@ -179,7 +190,8 @@ public class DonHangService {
     }
 
     private boolean eq(String a, String b) {
-        return a != null && b != null && a.trim().equalsIgnoreCase(b.trim());
+        String x = a == null ? "" : a.trim(), y = b == null ? "" : b.trim();
+        return x.equalsIgnoreCase(y);
     }
 
     private String newCode() {

@@ -314,8 +314,8 @@ export default function HoaDon() {
                     <Space direction="vertical" size="middle" style={{ width: '100%' }}>
                         {selectedOrder.trangThai !== 'Đã hủy' ? (
                             <Steps
-                                current={ORDER_STEPS.indexOf(selectedOrder.trangThai)}
-                                items={ORDER_STEPS.map((st) => ({ title: st }))}
+                                current={(selectedOrder.hinhThucMuaHang === 'Tại quầy' ? ['Chờ xác nhận', 'Đã hoàn thành'] : ORDER_STEPS).indexOf(selectedOrder.trangThai)}
+                                items={(selectedOrder.hinhThucMuaHang === 'Tại quầy' ? ['Chờ xác nhận', 'Đã hoàn thành'] : ORDER_STEPS).map((st) => ({ title: st }))}
                             />
                         ) : (
                             <Tag color="red" style={{ fontSize: 15, padding: '6px 12px' }}>
@@ -394,7 +394,7 @@ export default function HoaDon() {
                                         <Descriptions.Item label="Người nhận">{selectedOrder.tenNguoiNhan}</Descriptions.Item>
                                         <Descriptions.Item label="Số điện thoại">{selectedOrder.sdtNguoiNhan}</Descriptions.Item>
                                         <Descriptions.Item label="Địa chỉ giao" span={2}>
-                                            {selectedOrder.diaChiGiaoHang}
+                                            {selectedOrder.hinhThucMuaHang === 'Tại quầy' ? 'Không giao hàng' : selectedOrder.diaChiGiaoHang}
                                         </Descriptions.Item>
                                         <Descriptions.Item label="Hình thức mua">
                                             <Tag color="blue">{selectedOrder.hinhThucMuaHang}</Tag>

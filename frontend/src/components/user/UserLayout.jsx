@@ -5,9 +5,11 @@ import {
     ShoppingOutlined, UserOutlined, SearchOutlined, CloseOutlined, MenuOutlined,
 } from '@ant-design/icons'
 import { useCart } from '../../context/CartContext'
+import CartNotices from './CartNotices'
 import { useAuth } from '../../context/AuthContext'
 import { imgUrl, vnd } from '../../data/products'
 import ProductImage from './ProductImage'
+import QtyInput from './QtyInput'
 import './store.css'
 
 const NAV = [
@@ -116,6 +118,7 @@ export default function UserLayout() {
                 )}
             </aside>
 
+            <CartNotices />
             <Outlet />
 
             <footer className="foot">
@@ -166,7 +169,8 @@ export default function UserLayout() {
                                 {d.khaDung && <small className="muted">{d.mau.ten}, size {d.size}</small>}
                                 {d.khaDung && d.tonKho === 0 && <div className="warn">Đã hết hàng</div>}
                                 <div className="qty">
-                                    <button aria-label="Giảm" onClick={() => setQty(id, soLuong - 1)}>−</button>{soLuong}
+                                    <button aria-label="Giảm" onClick={() => setQty(id, soLuong - 1)}>−</button>
+                                    <QtyInput value={soLuong} max={d.khaDung ? d.tonKho : soLuong} onChange={q => setQty(id, q)} />
                                     <button aria-label="Tăng" disabled={d.khaDung && soLuong >= d.tonKho}
                                             onClick={() => setQty(id, soLuong + 1)}>+</button>
                                 </div>

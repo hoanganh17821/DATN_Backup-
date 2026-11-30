@@ -3,8 +3,10 @@ const BOSS = ['ADMIN', 'MANAGER']
 
 export const ACCESS = {
     '/admin/thong-ke': BOSS,
+    '/admin/ban-hang-tai-quay': ['ADMIN', 'MANAGER', 'SALES'],
     '/admin/hoa-don': ['ADMIN', 'MANAGER', 'SALES'],
     '/admin/san-pham': PRODUCT,
+    '/admin/danh-muc': PRODUCT,
     '/admin/mau-sac': PRODUCT,
     '/admin/kich-thuoc': PRODUCT,
     '/admin/chat-lieu': PRODUCT,

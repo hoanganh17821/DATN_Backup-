@@ -28,6 +28,7 @@ public class DonHangKhachService {
     private static final String DA_THANH_TOAN = "Đã thanh toán";
     private static final String DA_HOAN_TIEN = "Đã hoàn tiền";
     private static final String GHI_CHU_HUY = "Khách hủy đơn";
+    private static final String GHI_CHU_QUA_HAN = "Quá hạn thanh toán QR";
 
     private final HoaDonRepository hdRepo;
     private final HoaDonChiTietRepository ctRepo;
@@ -84,7 +85,23 @@ public class DonHangKhachService {
 
     @Transactional
     public void huy(Integer idKh, String ma) {
-        HoaDon h = timDon(idKh, ma);
+        huyDon(timDon(idKh, ma), GHI_CHU_HUY);
+    }
+
+    // Tự động hủy đơn QR chưa thanh toán sau thời hạn. Trả về false nếu đơn đã được xử lý trước đó.
+    @Transactional
+    public boolean huyQuaHan(Integer idDon) {
+        HoaDon h = hdRepo.findById(idDon).orElse(null);
+        if (h == null) return false;
+        try {
+            huyDon(h, GHI_CHU_QUA_HAN);
+            return true;
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
+
+    private void huyDon(HoaDon h, String lyDo) {
 
         // Đọc hết dữ liệu cần dùng TRƯỚC khi chạy lệnh cập nhật (lệnh đó làm sạch bộ nhớ đệm của Hibernate)
         Integer idDon = h.getId();
@@ -105,7 +122,7 @@ public class DonHangKhachService {
         if (idMa != null) ggRepo.hoanLuot(idMa);
 
         HoaDon fresh = hdRepo.findById(idDon).orElseThrow();
-        fresh.setGhiChu(noiGhiChu(fresh.getGhiChu()));
+        fresh.setGhiChu(noiGhiChu(fresh.getGhiChu(), lyDo));
         if (DA_THANH_TOAN.equals(fresh.getTrangThaiThanhToan())) fresh.setTrangThaiThanhToan(DA_HOAN_TIEN);
         hdRepo.save(fresh);
     }
@@ -135,7 +152,7 @@ public class DonHangKhachService {
                 .map(c -> c.getSanPhamChiTiet().getSanPham().getId()).collect(Collectors.toSet());
         return productIds.isEmpty() ? Map.of()
                 : anhRepo.findByProductIds(productIds).stream()
-                .collect(Collectors.groupingBy(a -> a.getSanPham().getId()));
+                  .collect(Collectors.groupingBy(a -> a.getSanPham().getId()));
     }
 
     private String pickImage(List<Anh> list, Integer idMau) {
@@ -146,9 +163,9 @@ public class DonHangKhachService {
     }
 
     // Ghi chú tối đa 255 ký tự: cắt phần ghi chú cũ, giữ nguyên dòng "Khách hủy đơn"
-    private String noiGhiChu(String cu) {
-        if (cu == null || cu.isBlank()) return GHI_CHU_HUY;
-        int keep = 255 - GHI_CHU_HUY.length() - 3;
-        return cu.substring(0, Math.min(cu.length(), keep)) + " | " + GHI_CHU_HUY;
+    private String noiGhiChu(String cu, String lyDo) {
+        if (cu == null || cu.isBlank()) return lyDo;
+        int keep = 255 - lyDo.length() - 3;
+        return cu.substring(0, Math.min(cu.length(), keep)) + " | " + lyDo;
     }
 }

@@ -230,6 +230,9 @@ public class HoaDonAdminService {
         HoaDon h = hoaDonRepository.findDetailById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy hóa đơn ID: " + id));
 
+        if ("Tại quầy".equals(h.getHinhThucMuaHang())) {
+            throw new IllegalArgumentException("Hóa đơn tại quầy không dùng quy trình hoàn phí giao hàng");
+        }
         List<HoaDonChiTiet> items = hoaDonChiTietRepository.findByOrderIds(List.of(id));
 
         // Nếu chưa hủy thì hủy và hoàn kho
@@ -257,6 +260,9 @@ public class HoaDonAdminService {
     public HoaDonResponse recreateCompensateOrder(Integer originalOrderId) {
         HoaDon goc = hoaDonRepository.findDetailById(originalOrderId)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy hóa đơn gốc ID: " + originalOrderId));
+        if ("Tại quầy".equals(goc.getHinhThucMuaHang())) {
+            throw new IllegalArgumentException("Hóa đơn tại quầy không dùng quy trình đền bù giao hàng");
+        }
         List<HoaDonChiTiet> itemsGoc = hoaDonChiTietRepository.findByOrderIds(List.of(originalOrderId));
 
         if (itemsGoc.isEmpty()) {
@@ -342,7 +348,7 @@ public class HoaDonAdminService {
                     v.getMauSac().getTenMau(),
                     v.getMauSac().getMaHex(),
                     v.getKichThuoc().getTenKichThuoc(),
-                    v.getChatLieu().getTenChatLieu(),
+                    v.getChatLieu() == null ? null : v.getChatLieu().getTenChatLieu(),
                     v.getAnhUrl(),
                     c.getSoLuong(),
                     v.getSoLuong(),

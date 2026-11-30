@@ -22,6 +22,8 @@ export default function SanPham() {
     const [search, setSearch] = useState('')
     const [material, setMaterial] = useState(ALL)
     const [brand, setBrand] = useState(ALL)
+    const [category, setCategory] = useState(ALL)
+    const [categories, setCategories] = useState([])
     const [status, setStatus] = useState(ALL)
     const [page, setPage] = useState(1)
     const [pageSize, setPageSize] = useState(10)
@@ -30,8 +32,12 @@ export default function SanPham() {
     const load = useCallback(async () => {
         setLoading(true)
         try {
-            const res = await api.get('/admin/san-pham')
+            const [res, categoryRes] = await Promise.all([
+                api.get('/admin/san-pham'),
+                api.get('/admin/quan-ly-danh-muc'),
+            ])
             setData(Array.isArray(res.data) ? res.data : [])
+            setCategories(Array.isArray(categoryRes.data) ? categoryRes.data : [])
         } catch {
             message.error('Không tải được danh sách sản phẩm. Vui lòng kiểm tra kết nối backend.')
         } finally {
@@ -49,11 +55,12 @@ export default function SanPham() {
         return text.includes(normalize(search.trim()))
             && (material === ALL || d.chatLieu === material)
             && (brand === ALL || d.thuongHieu === brand)
+            && (category === ALL || Number(d.idDanhMuc) === Number(category))
             && (status === ALL || (status === 'on' ? d.trangThai === true : d.trangThai === false))
-    }), [data, search, material, brand, status])
+    }), [data, search, material, brand, category, status])
 
     const changeFilter = (setter) => (value) => { setter(value); setPage(1) }
-    const reset = () => { setSearch(''); setMaterial(ALL); setBrand(ALL); setStatus(ALL); setPage(1) }
+    const reset = () => { setSearch(''); setMaterial(ALL); setBrand(ALL); setCategory(ALL); setStatus(ALL); setPage(1) }
 
     const toggle = async (record, value) => {
         setUpdatingId(record.id)
@@ -70,8 +77,8 @@ export default function SanPham() {
 
     const exportExcel = () => {
         if (!filtered.length) { message.warning('Không có sản phẩm để xuất'); return }
-        const header = ['STT', 'Mã sản phẩm', 'Tên sản phẩm', 'Chất liệu', 'Thương hiệu', 'SL tồn', 'Trạng thái']
-        const rows = filtered.map((r, i) => [i + 1, r.maAo, r.tenAo, r.chatLieu, r.thuongHieu, r.tongTon,
+        const header = ['STT', 'Mã sản phẩm', 'Tên sản phẩm', 'Chất liệu', 'Thương hiệu', 'SL tồn', 'Danh mục', 'Trạng thái']
+        const rows = filtered.map((r, i) => [i + 1, r.maAo, r.tenAo, r.chatLieu, r.thuongHieu, r.tongTon, r.danhMuc,
             r.trangThai ? 'Kinh doanh' : 'Ngừng kinh doanh'])
         const csv = '\uFEFF' + [header, ...rows].map(row => row.map(csvCell).join(',')).join('\r\n')
         const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }))
@@ -92,8 +99,7 @@ export default function SanPham() {
         { title: 'CHẤT LIỆU', dataIndex: 'chatLieu', key: 'chatLieu', width: 120, render: t => t || '—' },
         { title: 'THƯƠNG HIỆU', dataIndex: 'thuongHieu', key: 'thuongHieu', width: 145, render: t => t || '—' },
         { title: 'SL TỒN', dataIndex: 'tongTon', key: 'tongTon', width: 90, align: 'center', render: t => <strong>{t ?? 0}</strong> },
-        // Backend chưa lưu hoặc trả về danh mục sản phẩm, nên chưa thể hiển thị giá trị thật.
-        { title: 'DANH MỤC', key: 'category', width: 115, render: () => <span className="sp-muted">—</span> },
+        { title: 'DANH MỤC', dataIndex: 'danhMuc', key: 'danhMuc', width: 135, render: (value) => value || <span className="sp-muted">—</span> },
         { title: 'TRẠNG THÁI', dataIndex: 'trangThai', key: 'trangThai', width: 132, align: 'center', render: value => (
                 <span className={`sp-status ${value ? 'sp-status-on' : 'sp-status-off'}`}>{value ? 'Kinh doanh' : 'Ngừng kinh doanh'}</span>
             ) },
@@ -130,9 +136,10 @@ export default function SanPham() {
                             ...brands.map(x => ({ value: x, label: x }))]} />
                     </label>
                     <label className="sp-field"><span>Danh mục</span>
-                        <Tooltip title="Cần bổ sung dữ liệu danh mục ở backend để sử dụng bộ lọc này">
-                            <Select disabled value={ALL} options={[{ value: ALL, label: 'Chưa có dữ liệu danh mục' }]} />
-                        </Tooltip>
+                        <Select value={category} onChange={changeFilter(setCategory)} options={[
+                            { value: ALL, label: 'Tất cả danh mục' },
+                            ...categories.filter(x => x.trangThai).map(x => ({ value: x.id, label: x.tenDanhMuc })),
+                        ]} placeholder="Chọn danh mục" />
                     </label>
                 </div>
                 <div className="sp-bottom-controls">

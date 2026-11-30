@@ -7,7 +7,7 @@ import api from '../../api/axios'
 const PHONE = /^(0|\+84)\d{9}$/
 
 export default function NhanVien() {
-    const { message } = App.useApp()
+    const { message, modal } = App.useApp()
     const [data, setData] = useState([])
     const [roles, setRoles] = useState([])
     const [loading, setLoading] = useState(false)
@@ -45,6 +45,17 @@ export default function NhanVien() {
 
     const submit = async () => {
         const values = await form.validateFields()
+        modal.confirm({
+            title: editing ? 'Xác nhận cập nhật nhân viên?' : 'Xác nhận thêm nhân viên mới?',
+            content: editing
+                ? `Thông tin của nhân viên "${values.hoVaTen}" sẽ được thay đổi.`
+                : `Nhân viên "${values.hoVaTen}" sẽ được thêm vào hệ thống.`,
+            okText: 'Xác nhận', cancelText: 'Hủy',
+            onOk: () => doSave(values),
+        })
+    }
+
+    const doSave = async values => {
         const body = {
             ...values,
             ngaySinh: values.ngaySinh ? values.ngaySinh.format('YYYY-MM-DD') : null,
@@ -64,7 +75,18 @@ export default function NhanVien() {
         }
     }
 
-    const toggle = async (r, value) => {
+    const toggle = (r, value) => {
+        modal.confirm({
+            title: value ? 'Xác nhận mở khóa tài khoản?' : 'Xác nhận khóa tài khoản?',
+            content: value
+                ? `Nhân viên "${r.hoVaTen}" sẽ có thể đăng nhập trở lại.`
+                : `Nhân viên "${r.hoVaTen}" sẽ không thể đăng nhập cho đến khi được mở khóa.`,
+            okText: 'Xác nhận', cancelText: 'Hủy',
+            onOk: () => doToggle(r, value),
+        })
+    }
+
+    const doToggle = async (r, value) => {
         try {
             await api.put(`/admin/nhan-vien/${r.id}/trang-thai`, null, { params: { value } })
             message.success(value ? 'Đã mở khóa tài khoản' : 'Đã khóa tài khoản')

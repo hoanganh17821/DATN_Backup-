@@ -59,7 +59,12 @@ export default function ChiTietDonHang() {
                     <h2 className="sec" style={{ margin: 0 }}>Đơn hàng {d.maHoaDon}</h2>
                     <span className="muted">Đặt lúc {dayjs(d.ngayTao).format('DD/MM/YYYY HH:mm')}</span>
                 </div>
-                {d.coTheHuy && <button className="btn ghost" onClick={huy}>Hủy đơn</button>}
+                <div style={{ display: 'flex', gap: 10 }}>
+                    {d.trangThaiThanhToan === 'Chờ thanh toán' && d.trangThai !== 'Đã hủy' && (
+                        <Link to={`/thanh-toan-qr/${d.maHoaDon}`} className="btn">Thanh toán bằng mã QR</Link>
+                    )}
+                    {d.coTheHuy && <button className="btn ghost" onClick={huy}>Hủy đơn</button>}
+                </div>
             </div>
 
             {d.trangThai === 'Đã hủy' ? (

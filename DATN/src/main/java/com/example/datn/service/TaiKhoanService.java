@@ -134,7 +134,7 @@ public class TaiKhoanService {
 
     private void apply(DiaChi d, DiaChiRequest r) {
         d.setTinhThanhPho(r.tinhThanhPho().trim());
-        d.setQuanHuyen(r.quanHuyen().trim());
+        d.setQuanHuyen(r.quanHuyen() == null ? "" : r.quanHuyen().trim());   // cột không cho NULL
         d.setXaPhuong(r.xaPhuong().trim());
         d.setDuong(r.duong().trim());
     }

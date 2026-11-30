@@ -59,8 +59,13 @@ function ProductView({ sp }) {
     const imgs = imagesFor(sp, mau.ma)
     const vs = sp.bienThe.filter(v => v.mau.ma === mau.ma)
     const bt = vs.find(v => v.size === size)
-    const v0 = vs[0]
-    const sale = v0.giaGoc > v0.giaBan ? Math.round((1 - v0.giaBan / v0.giaGoc) * 100) : 0
+    // Giá theo đúng size đang chọn. Chưa chọn size thì dùng biến thể rẻ nhất của màu này,
+    // và ghi "Từ" nếu các size có giá khác nhau (tránh hiện giảm giá của một size cho mọi size).
+    const rePhat = vs.reduce((a, b) => (b.giaBan < a.giaBan ? b : a), vs[0])
+    const shown = bt ?? rePhat
+    const giaKhacNhau = vs.some(v => v.giaBan !== rePhat.giaBan || v.giaGoc !== rePhat.giaGoc)
+    const tuGia = !bt && giaKhacNhau
+    const sale = !tuGia && shown.giaGoc > shown.giaBan ? Math.round((1 - shown.giaBan / shown.giaGoc) * 100) : 0
 
     return (
         <>
@@ -83,8 +88,8 @@ function ProductView({ sp }) {
                 <div>
                     <h1>{sp.ten}</h1>
                     <div className="price">
-                        {vnd(v0.giaBan)}
-                        {sale > 0 && <><s>{vnd(v0.giaGoc)}</s><span className="off">Giảm {sale}%</span></>}
+                        {tuGia && <small className="muted">Từ </small>}{vnd(shown.giaBan)}
+                        {sale > 0 && <><s>{vnd(shown.giaGoc)}</s><span className="off">Giảm {sale}%</span></>}
                     </div>
 
                     <p className="lbl">Màu: <b>{mau.ten}</b></p>

@@ -52,7 +52,7 @@ export default function SoDiaChi() {
 
     const remove = d => modal.confirm({
         title: 'Xóa địa chỉ này?',
-        content: `${d.duong}, ${d.xaPhuong}, ${d.quanHuyen}, ${d.tinhThanhPho}`,
+        content: [d.duong, d.xaPhuong, d.quanHuyen, d.tinhThanhPho].filter(Boolean).join(', '),
         okText: 'Xóa', cancelText: 'Giữ lại', okButtonProps: { danger: true },
         onOk: async () => {
             try { await api.delete(`/user/dia-chi/${d.id}`); message.success('Đã xóa địa chỉ'); reload() }
@@ -76,8 +76,8 @@ export default function SoDiaChi() {
                         <label className="field">Tỉnh / Thành phố
                             <input value={form.tinhThanhPho} onChange={set('tinhThanhPho')} required maxLength={45} />
                         </label>
-                        <label className="field">Quận / Huyện
-                            <input value={form.quanHuyen} onChange={set('quanHuyen')} required maxLength={45} />
+                        <label className="field">Quận / Huyện (không bắt buộc)
+                            <input value={form.quanHuyen} onChange={set('quanHuyen')} maxLength={100} />
                         </label>
                         <label className="field">Phường / Xã
                             <input value={form.xaPhuong} onChange={set('xaPhuong')} required maxLength={45} />
@@ -104,7 +104,7 @@ export default function SoDiaChi() {
                 {list.map(d => (
                     <div className="addr" key={d.id}>
                         <div>
-                            <div>{d.duong}, {d.xaPhuong}, {d.quanHuyen}, {d.tinhThanhPho}</div>
+                            <div>{[d.duong, d.xaPhuong, d.quanHuyen, d.tinhThanhPho].filter(Boolean).join(', ')}</div>
                             {d.macDinh && <span className="badge blue">Mặc định</span>}
                         </div>
                         <div className="addr-act">

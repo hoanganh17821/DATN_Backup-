@@ -15,6 +15,7 @@ public record SanPhamRequest(
         @NotBlank(message = "Tên sản phẩm không được để trống") String tenAo,
         String moTa,
         Integer idThuongHieu,   // bỏ trống = dùng thương hiệu đầu tiên
+        @NotNull(message = "Vui lòng chọn danh mục") Integer idDanhMuc,
         Integer idChatLieu,
         Boolean trangThai,
         @NotEmpty(message = "Cần ít nhất 1 biến thể (màu + kích thước)")

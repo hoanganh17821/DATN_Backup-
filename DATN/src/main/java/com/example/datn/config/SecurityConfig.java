@@ -39,6 +39,7 @@ public class SecurityConfig {
 
                         // Sản phẩm và thuộc tính
                         .requestMatchers("/api/admin/san-pham/**", "/api/admin/anh/**", "/api/admin/danh-muc/**",
+                                "/api/admin/quan-ly-danh-muc/**",
                                 "/api/admin/mau-sac/**", "/api/admin/kich-thuoc/**", "/api/admin/chat-lieu/**",
                                 "/api/admin/thuong-hieu/**").hasAnyRole("ADMIN", "MANAGER", "WAREHOUSE")
 

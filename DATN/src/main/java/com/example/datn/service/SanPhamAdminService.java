@@ -22,6 +22,7 @@ public class SanPhamAdminService {
     private final KichThuocRepository sizeRepo;
     private final ChatLieuRepository clRepo;
     private final ThuongHieuRepository thRepo;
+    private final DanhMucRepository danhMucRepo;
 
     @Transactional(readOnly = true)
     public List<SanPhamAdminResponse> getAll() {
@@ -43,17 +44,18 @@ public class SanPhamAdminService {
         SanPham sp = new SanPham();
         applyProduct(sp, r);
 
-        // Lưu mã tạm để database cấp IDENTITY trước; mã chính thức được sinh từ ID này.
-        // Mã tạm chỉ tồn tại trong transaction và không được trả ra API.
-        sp.setMaAo("TMP-" + UUID.randomUUID().toString().replace("-", ""));
+        // Tạo mã tạm.
+        sp.setMaAo("TMP-" + System.currentTimeMillis());
         spRepo.saveAndFlush(sp);
 
+        // Sau khi database cấp ID, tạo mã sản phẩm chính thức.
         String generatedCode = generateProductCode(sp.getId());
         sp.setMaAo(generatedCode);
         spRepo.saveAndFlush(sp);
 
-        // Mã biến thể được tạo sau khi mã sản phẩm chính thức đã có.
+        // Đồng bộ các biến thể sau khi đã có mã sản phẩm chính thức.
         syncVariants(sp, r);
+
         return getOne(sp.getId());
     }
 
@@ -140,6 +142,9 @@ public class SanPhamAdminService {
         sp.setTenAo(r.tenAo().trim());
         sp.setMoTa(r.moTa());
         sp.setTrangThai(r.trangThai() != null ? r.trangThai() : true);
+        DanhMuc danhMuc = danhMucRepo.findById(r.idDanhMuc())
+                .orElseThrow(() -> new RuntimeException("Danh mục không tồn tại"));
+        sp.setDanhMuc(danhMuc);
         if (r.idThuongHieu() != null) {
             sp.setThuongHieu(thRepo.findById(r.idThuongHieu())
                     .orElseThrow(() -> new RuntimeException("Thương hiệu không tồn tại")));
@@ -210,6 +215,7 @@ public class SanPhamAdminService {
 
         ChatLieu cl = all.stream().map(SanPhamChiTiet::getChatLieu).filter(Objects::nonNull).findFirst().orElse(null);
         ThuongHieu th = sp.getThuongHieu();
+        DanhMuc dm = sp.getDanhMuc();
 
         List<SanPhamAdminResponse.BienThe> bienThe = !withVariants ? List.of() : all.stream().map(v ->
                                                                                                   new SanPhamAdminResponse.BienThe(
@@ -224,6 +230,7 @@ public class SanPhamAdminService {
         return new SanPhamAdminResponse(
                 sp.getId(), sp.getMaAo(), sp.getTenAo(), sp.getMoTa(), sp.getTrangThai(),
                 th != null ? th.getId() : null, th != null ? th.getTenThuongHieu() : null,
+                dm != null ? dm.getId() : null, dm != null ? dm.getTenDanhMuc() : null,
                 cl != null ? cl.getId() : null, cl != null ? cl.getTenChatLieu() : null,
                 active.size(), tongTon, giaTu, giaDen,
                 new ArrayList<>(colors.values()), bienThe);

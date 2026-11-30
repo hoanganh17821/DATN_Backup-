@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { App, Button, Card, Col, Empty, Form, Image, Input, InputNumber, Modal, Row, Select, Slider, Space, Spin, Switch, Table, Tag, Tooltip, Typography } from 'antd'
 import { ArrowLeftOutlined, EyeOutlined, EditOutlined, PlusOutlined, ReloadOutlined, SearchOutlined, DeleteOutlined, UploadOutlined } from '@ant-design/icons'
 import api from '../../api/axios'
+import VariantQrDialog, { VariantQrCell, variantQrValue } from './VariantQr'
 import { imgUrl } from '../../data/products'
 
 const NAVY = '#1C2847'
@@ -27,6 +28,9 @@ export default function SanPhamView() {
     const [page, setPage] = useState(1)
     const [variantModal, setVariantModal] = useState(null)
     const [viewVariant, setViewVariant] = useState(null)
+    const [qrRows, setQrRows] = useState([])
+    const [selectedKeys, setSelectedKeys] = useState([])
+    useEffect(() => { setSelectedKeys([]); setQrRows([]) }, [id])
     const [saving, setSaving] = useState(false)
     const [uploadFiles, setUploadFiles] = useState([])
     const [deletingImageId, setDeletingImageId] = useState(null)
@@ -135,6 +139,8 @@ export default function SanPhamView() {
     }, [id, message])
 
     const variants = product?.bienThe ?? []
+    const qrRow = v => ({...v, tenAo:product?.tenAo})
+    const selectedRows = variants.filter(v => selectedKeys.includes(v.id) && variantQrValue(v)).map(qrRow)
     const prices = variants.map(v => Number(v.giaBan)).filter(Number.isFinite)
     const minimum = prices.length ? Math.floor(Math.min(...prices)) : 0
     const maximum = prices.length ? Math.ceil(Math.max(...prices)) : 5000000
@@ -163,6 +169,7 @@ export default function SanPhamView() {
         { title: 'STT', width: 60, align: 'center', render: (_, row, index) => (page - 1) * 10 + index + 1 },
         { title: 'MÃ SP', dataIndex: 'maAo', width: 100, render: () => <b>{product?.maAo || '—'}</b> },
         { title: 'MÃ SKU', dataIndex: 'maAoChiTiet', width: 170, render: (v, row) => v || [product?.maAo, row.tenMau, row.tenKichThuoc].join('_') },
+        { title: 'MÃ QR', width: 105, align: 'center', render: (_,v) => <VariantQrCell row={v} onClick={()=>setQrRows([qrRow(v)])}/> },
         { title: 'ẢNH', width: 90, align: 'center', render: (_, item) => {
                 const images = imagesOf(item)
                 return images.length ? <Image.PreviewGroup>
@@ -210,7 +217,8 @@ export default function SanPhamView() {
                 </Row>
             </Card>
             <Card style={{ borderRadius: 10 }} styles={{ body: { padding: 16 } }}>
-                <Table rowKey={row => row.id ?? `${row.idMau}-${row.idKichThuoc}`} columns={columns} dataSource={filtered} size="middle" scroll={{ x: 1420 }} pagination={{ current: page, pageSize: 10, onChange: setPage, showSizeChanger: false, showTotal: total => `Hiển thị ${total} biến thể` }} locale={{ emptyText: <Empty description="Không tìm thấy biến thể phù hợp" /> }} />
+                <Space wrap style={{marginBottom:12}}><Button type="primary" disabled={!selectedRows.length} onClick={()=>setQrRows(selectedRows)}>In QR đã chọn ({selectedRows.length})</Button><Button disabled={!selectedKeys.length} onClick={()=>setSelectedKeys([])}>Bỏ chọn</Button></Space>
+                <Table rowSelection={{selectedRowKeys:selectedKeys,preserveSelectedRowKeys:true,onChange:setSelectedKeys,getCheckboxProps:r=>({disabled:!variantQrValue(r)})}} rowKey={row => row.id ?? `${row.idMau}-${row.idKichThuoc}`} columns={columns} dataSource={filtered} size="middle" scroll={{ x: 1580 }} pagination={{ current: page, pageSize: 10, onChange: setPage, showSizeChanger: false, showTotal: total => `Hiển thị ${total} biến thể` }} locale={{ emptyText: <Empty description="Không tìm thấy biến thể phù hợp" /> }} />
             </Card>
         </div>
         <Modal
@@ -232,6 +240,7 @@ export default function SanPhamView() {
                 <div style={{ borderTop: '1px solid #eef0f3', margin: '20px 0 14px', paddingTop: 14, fontWeight: 600 }}>Thông tin biến thể (Chỉ xem)</div>
                 <Row gutter={[14, 12]}>
                     <Col xs={24} sm={12}><div style={{ marginBottom: 5 }}>Mã SKU</div><Input value={viewVariant.maAoChiTiet || '—'} readOnly /></Col>
+                    <Col xs={24} sm={12}><div style={{ marginBottom: 5 }}>Mã QR</div><VariantQrCell row={viewVariant} onClick={()=>setQrRows([qrRow(viewVariant)])}/></Col>
                     <Col xs={24} sm={12}><div style={{ marginBottom: 5 }}>Trạng thái</div><Input value={viewVariant.trangThai ? 'Kinh doanh' : 'Ngừng bán'} readOnly /></Col>
                     <Col xs={24} sm={12}><div style={{ marginBottom: 5 }}>Màu sắc</div><Input value={viewVariant.tenMau || '—'} readOnly /></Col>
                     <Col xs={24} sm={12}><div style={{ marginBottom: 5 }}>Kích cỡ</div><Input value={viewVariant.tenKichThuoc || '—'} readOnly /></Col>
@@ -259,6 +268,7 @@ export default function SanPhamView() {
                 <Col xs={24} sm={12}><Input addonBefore="Thương hiệu" value={product?.thuongHieu || ''} readOnly /></Col>
                 <Col xs={24} sm={12} style={{ marginTop: 10 }}><Input addonBefore="Chất liệu" value={product?.chatLieu || ''} readOnly /></Col>
                 <Col xs={24} sm={12} style={{ marginTop: 10 }}><Input addonBefore="Sản phẩm" value={product?.tenAo || ''} readOnly /></Col>
+                <Col xs={24} style={{ marginTop: 10 }}><Input addonBefore="Danh mục" value={product?.danhMuc || 'Chưa có danh mục'} readOnly /></Col>
             </Row>
             <div style={{ borderTop: '1px solid #eee', margin: '20px 0 14px', paddingTop: 14, fontWeight: 600 }}>Thuộc tính biến thể</div>
             <Form form={variantForm} layout="vertical">
@@ -324,8 +334,9 @@ export default function SanPhamView() {
                 Chọn ảnh JPG, PNG hoặc WebP. Ảnh vừa chọn hiển thị ngay bên trên; nhấn Bỏ ảnh để bỏ khỏi danh sách trước khi lưu.
             </Typography.Text>
             <Typography.Text type="secondary" style={{ display: 'block', marginTop: 10, fontSize: 12 }}>
-                Ảnh được lưu theo màu sản phẩm. Cơ sở dữ liệu hiện chỉ có màu và kích cỡ cho biến thể; chưa hỗ trợ cỡ áo, tay áo hoặc QR riêng.
+                Ảnh được lưu theo màu sản phẩm. Mã QR riêng được tạo tự động từ ID biến thể sau khi lưu; không cần tải ảnh QR lên.
             </Typography.Text>
         </Modal>
+        <VariantQrDialog rows={qrRows} onClose={()=>setQrRows([])}/>
     </Spin>
 }

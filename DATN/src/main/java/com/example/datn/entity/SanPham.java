@@ -22,6 +22,10 @@ public class SanPham {
     @JoinColumn(name = "id_thuong_hieu")
     private ThuongHieu thuongHieu;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "id_danh_muc", nullable = false)
+    private DanhMuc danhMuc;
+
     @Column(name = "mo_ta")
     private String moTa;
 

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Table, Button, Modal, Form, Input, Select, DatePicker, Space, Tag, Switch, Card, Drawer,
+import { Table, Button, Modal, Form, Input, Select, DatePicker, Space, Tag, Switch, Card, Divider,
     Descriptions, Popconfirm, Typography, Spin, Row, Col, App } from 'antd'
 import { EditOutlined, EyeOutlined, KeyOutlined, PlusOutlined, ReloadOutlined } from '@ant-design/icons'
 import dayjs from 'dayjs'
@@ -8,7 +8,7 @@ import { vnd } from '../../data/products'
 
 const PHONE = /^(0|\+84)\d{9}$/
 const ORDER_COLOR = {
-    'Chờ xác nhận': 'orange', 'Đã xác nhận': 'blue', 'Đang giao hàng': 'geekblue',
+    'Chờ xác nhận': 'gold', 'Đã xác nhận': 'blue', 'Đang giao hàng': 'processing',
     'Đã hoàn thành': 'green', 'Đã hủy': 'red',
 }
 const fmt = (v, f = 'DD/MM/YYYY') => (v ? dayjs(v).format(f) : '—')
@@ -22,7 +22,7 @@ export default function KhachHang() {
     const [genderFilter, setGenderFilter] = useState('all')
     const [createOpen, setCreateOpen] = useState(false)
     const [createForm] = Form.useForm()
-    const [drawerOpen, setDrawerOpen] = useState(false)
+    const [detailOpen, setDetailOpen] = useState(false)
     const [detail, setDetail] = useState(null)
 
     const [editOpen, setEditOpen] = useState(false)
@@ -52,6 +52,15 @@ export default function KhachHang() {
 
     const createCustomer = async () => {
         const values = await createForm.validateFields()
+        modal.confirm({
+            title: 'Xác nhận thêm khách hàng mới?',
+            content: `Khách hàng "${values.hoVaTen}" sẽ được thêm vào hệ thống.`,
+            okText: 'Xác nhận', cancelText: 'Hủy',
+            onOk: () => doCreate(values),
+        })
+    }
+
+    const doCreate = async values => {
         const body = {
             ...values,
             ngaySinh: values.ngaySinh ? values.ngaySinh.format('YYYY-MM-DD') : null,
@@ -77,13 +86,13 @@ export default function KhachHang() {
             setDetail(res.data)
         } catch {
             message.error('Không tải được thông tin khách hàng')
-            setDrawerOpen(false)
+            setDetailOpen(false)
         }
     }
 
     const openDetail = id => {
         setDetail(null)
-        setDrawerOpen(true)
+        setDetailOpen(true)
         loadDetail(id)
     }
 
@@ -96,6 +105,15 @@ export default function KhachHang() {
 
     const submit = async () => {
         const values = await form.validateFields()
+        modal.confirm({
+            title: 'Xác nhận cập nhật thông tin khách hàng?',
+            content: `Thông tin của khách hàng "${values.hoVaTen}" sẽ được thay đổi.`,
+            okText: 'Xác nhận', cancelText: 'Hủy',
+            onOk: () => doUpdate(values),
+        })
+    }
+
+    const doUpdate = async values => {
         const body = { ...values, ngaySinh: values.ngaySinh ? values.ngaySinh.format('YYYY-MM-DD') : null }
         setSaving(true)
         try {
@@ -103,7 +121,7 @@ export default function KhachHang() {
             message.success('Cập nhật khách hàng thành công')
             setEditOpen(false)
             load()
-            if (drawerOpen) loadDetail(editingId)
+            if (detailOpen) loadDetail(editingId)
         } catch (e) {
             message.error(e.response?.data?.message ?? 'Có lỗi xảy ra')
         } finally {
@@ -111,7 +129,18 @@ export default function KhachHang() {
         }
     }
 
-    const toggle = async (r, value) => {
+    const toggle = (r, value) => {
+        modal.confirm({
+            title: value ? 'Xác nhận mở khóa tài khoản?' : 'Xác nhận khóa tài khoản?',
+            content: value
+                ? `Khách hàng "${r.hoVaTen}" sẽ có thể đăng nhập trở lại.`
+                : `Khách hàng "${r.hoVaTen}" sẽ không thể đăng nhập cho đến khi được mở khóa.`,
+            okText: 'Xác nhận', cancelText: 'Hủy',
+            onOk: () => doToggle(r, value),
+        })
+    }
+
+    const doToggle = async (r, value) => {
         try {
             await api.put(`/admin/khach-hang/${r.id}/trang-thai`, null, { params: { value } })
             message.success(value ? 'Đã mở khóa tài khoản' : 'Đã khóa tài khoản')
@@ -201,7 +230,7 @@ export default function KhachHang() {
 
             <Modal title="Thêm khách hàng mới" open={createOpen} onCancel={() => setCreateOpen(false)}
                    onOk={createCustomer} confirmLoading={saving} okText="Lưu khách hàng mới"
-                   cancelText="Hủy" width={900} destroyOnClose>
+                   cancelText="Hủy" width={900} destroyOnHidden>
                 <Form form={createForm} layout="vertical" initialValues={{ gioiTinh: 'Nam' }}>
                     <Typography.Title level={5}>THÔNG TIN CHUNG KHÁCH HÀNG</Typography.Title>
                     <Row gutter={16}>
@@ -268,10 +297,25 @@ export default function KhachHang() {
                 </Form>
             </Modal>
 
-            <Drawer title="Thông tin khách hàng" open={drawerOpen} onClose={() => setDrawerOpen(false)} width={580}>
-                {!detail ? <Spin /> : (
-                    <>
-                        <Descriptions column={1} size="small" bordered
+            <Modal
+                title={k ? `Thông tin khách hàng: ${k.maKhachHang}` : 'Thông tin khách hàng'}
+                open={detailOpen}
+                onCancel={() => setDetailOpen(false)}
+                width={820}
+                destroyOnHidden
+                footer={k ? [
+                    <Popconfirm key="reset" title="Đặt lại mật khẩu cho khách này?" description="Mật khẩu cũ sẽ không còn dùng được."
+                                okText="Đặt lại" cancelText="Hủy" onConfirm={() => resetPassword(k.id)}>
+                        <Button icon={<KeyOutlined />}>Đặt lại mật khẩu</Button>
+                    </Popconfirm>,
+                    <Button key="edit" icon={<EditOutlined />} onClick={() => { setDetailOpen(false); openEdit(k) }}>Sửa thông tin</Button>,
+                    <Button key="close" onClick={() => setDetailOpen(false)}>Đóng</Button>,
+                ] : null}
+            >
+                {!detail ? <div style={{ textAlign: 'center', padding: 40 }}><Spin /></div> : (
+                    <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+                        <Divider orientation="left" style={{ margin: 0 }}>Thông tin khách hàng</Divider>
+                        <Descriptions bordered size="small" column={2}
                                       items={[
                                           { key: 'ma', label: 'Mã khách hàng', children: k.maKhachHang },
                                           { key: 'ten', label: 'Họ và tên', children: k.hoVaTen },
@@ -280,39 +324,31 @@ export default function KhachHang() {
                                           { key: 'sdt', label: 'Số điện thoại', children: k.soDienThoai },
                                           { key: 'em', label: 'Email', children: k.email },
                                           { key: 'nt', label: 'Ngày đăng ký', children: fmt(k.ngayTao, 'DD/MM/YYYY HH:mm') },
-                                          { key: 'tt', label: 'Trạng thái', children: k.trangThai ? <Tag color="green">Hoạt động</Tag> : <Tag color="red">Đã khóa</Tag> },
+                                          { key: 'tt', label: 'Trạng thái', children: k.trangThai ? <Tag color="green">Đang hoạt động</Tag> : <Tag color="red">Đã khóa</Tag> },
                                           { key: 'sd', label: 'Số đơn', children: k.soDon },
-                                          { key: 'ct', label: 'Tổng chi tiêu', children: vnd(k.tongChiTieu) },
+                                          { key: 'ct', label: 'Tổng chi tiêu', children: <b>{vnd(k.tongChiTieu)}</b> },
                                       ]} />
 
-                        <Space style={{ margin: '16px 0' }} wrap>
-                            <Button icon={<EditOutlined />} onClick={() => openEdit(k)}>Sửa thông tin</Button>
-                            <Popconfirm title="Đặt lại mật khẩu cho khách này?" description="Mật khẩu cũ sẽ không còn dùng được."
-                                        okText="Đặt lại" cancelText="Hủy" onConfirm={() => resetPassword(k.id)}>
-                                <Button icon={<KeyOutlined />}>Đặt lại mật khẩu</Button>
-                            </Popconfirm>
-                        </Space>
+                        <Divider orientation="left" style={{ margin: 0 }}>Địa chỉ ({detail.diaChi.length})</Divider>
+                        <Table size="small" rowKey="id" pagination={false} dataSource={detail.diaChi}
+                               locale={{ emptyText: 'Chưa có địa chỉ' }}
+                               columns={[
+                                   { title: 'Địa chỉ', dataIndex: 'diaChiDayDu' },
+                                   { title: 'Loại', dataIndex: 'macDinh', width: 120, render: v => v ? <Tag color="blue">Mặc định</Tag> : null },
+                               ]} />
 
-                        <Typography.Title level={5}>Địa chỉ ({detail.diaChi.length})</Typography.Title>
-                        {detail.diaChi.length === 0 && <Typography.Text type="secondary">Chưa có địa chỉ.</Typography.Text>}
-                        {detail.diaChi.map(d => (
-                            <div key={d.id} style={{ padding: '8px 0', borderBottom: '1px solid #f0f0f0' }}>
-                                {d.diaChiDayDu} {d.macDinh && <Tag color="blue" style={{ marginLeft: 6 }}>Mặc định</Tag>}
-                            </div>
-                        ))}
-
-                        <Typography.Title level={5} style={{ marginTop: 24 }}>Đơn hàng gần đây</Typography.Title>
+                        <Divider orientation="left" style={{ margin: 0 }}>Đơn hàng gần đây</Divider>
                         <Table size="small" rowKey="maHoaDon" pagination={false} dataSource={detail.donGanDay}
                                locale={{ emptyText: 'Chưa có đơn hàng' }}
                                columns={[
                                    { title: 'Mã đơn', dataIndex: 'maHoaDon' },
                                    { title: 'Ngày', dataIndex: 'ngayTao', render: v => fmt(v) },
-                                   { title: 'Tổng tiền', dataIndex: 'tongTien', align: 'right', render: v => vnd(v) },
+                                   { title: 'Tổng tiền', dataIndex: 'tongTien', align: 'right', render: v => <b>{vnd(v)}</b> },
                                    { title: 'Trạng thái', dataIndex: 'trangThai', render: v => <Tag color={ORDER_COLOR[v]}>{v}</Tag> },
                                ]} />
-                    </>
+                    </Space>
                 )}
-            </Drawer>
+            </Modal>
 
             <Modal title="Sửa thông tin khách hàng" open={editOpen} forceRender width={620}
                    onOk={submit} confirmLoading={saving} onCancel={() => setEditOpen(false)} okText="Lưu" cancelText="Hủy">

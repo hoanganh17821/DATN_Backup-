@@ -2,6 +2,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useCart } from '../../context/CartContext'
 import { imgUrl, vnd } from '../../data/products'
 import ProductImage from '../../components/user/ProductImage'
+import QtyInput from '../../components/user/QtyInput'
 
 export default function GioHang() {
     const { items, count, total, loading, canCheckout, setQty, remove } = useCart()
@@ -35,8 +36,9 @@ export default function GioHang() {
                                 {d.khaDung && d.tonKho > 0 && d.tonKho <= 5 && <div className="warn">Chỉ còn {d.tonKho} sản phẩm</div>}
                                 {!d.khaDung && <div className="warn">Vui lòng xóa khỏi giỏ</div>}
                                 <div className="qty" style={{ marginTop: 10 }}>
-                                    <button onClick={() => setQty(id, soLuong - 1)}>−</button>{soLuong}
-                                    <button disabled={d.khaDung && soLuong >= d.tonKho} onClick={() => setQty(id, soLuong + 1)}>+</button>
+                                    <button aria-label="Giảm" onClick={() => setQty(id, soLuong - 1)}>−</button>
+                                    <QtyInput value={soLuong} max={d.khaDung ? d.tonKho : soLuong} onChange={q => setQty(id, q)} />
+                                    <button aria-label="Tăng" disabled={d.khaDung && soLuong >= d.tonKho} onClick={() => setQty(id, soLuong + 1)}>+</button>
                                 </div>
                                 <div><button className="rm" onClick={() => remove(id)}>Xóa</button></div>
                             </div>

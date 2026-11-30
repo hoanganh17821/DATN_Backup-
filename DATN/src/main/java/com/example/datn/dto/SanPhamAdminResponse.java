@@ -11,6 +11,8 @@ public record SanPhamAdminResponse(
         Boolean trangThai,
         Integer idThuongHieu,
         String thuongHieu,
+        Integer idDanhMuc,
+        String danhMuc,
         Integer idChatLieu,
         String chatLieu,
         int soBienThe,

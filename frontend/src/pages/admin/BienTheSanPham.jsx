@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { App, Button, Card, Col, Empty, Input, Radio, Row, Select, Space, Switch, Table, Tag, Tooltip, Typography } from 'antd'
 import { ArrowLeftOutlined, EyeOutlined, FilterOutlined, QrcodeOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons'
 import api from '../../api/axios'
+import VariantQrDialog, { VariantQrCell, variantQrValue } from './VariantQr'
 
 const NAVY = '#1c2847'
 const norm = v => String(v ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase()
@@ -15,6 +16,10 @@ export default function BienTheSanPham() {
     const navigate = useNavigate()
     const { message } = App.useApp()
     const [rows, setRows] = useState([])
+    const [qrRows, setQrRows] = useState([])
+    const [selectedKeys, setSelectedKeys] = useState([])
+    const rowKey = r => `${r.productId}-${r.id}`
+    const selectedRows = rows.filter(r => selectedKeys.includes(rowKey(r)) && variantQrValue(r))
     const [loading, setLoading] = useState(false)
     const [search, setSearch] = useState('')
     const [brand, setBrand] = useState()
@@ -46,6 +51,7 @@ export default function BienTheSanPham() {
                 })
             }
             setRows(collected)
+            setSelectedKeys(old => old.filter(key => collected.some(r => rowKey(r) === key)))
             if (failed) message.warning(`Không tải được biến thể của ${failed} sản phẩm; hãy thử tải lại`)
         } catch (err) {
             message.error(err.response?.data?.message || 'Không tải được danh sách biến thể')
@@ -72,6 +78,7 @@ export default function BienTheSanPham() {
     const columns = [
         { title: 'STT', width: 65, align: 'center', render: (_, _r, i) => (page-1)*pageSize+i+1 },
         { title: 'MÃ SKU', dataIndex: 'maAoChiTiet', width: 155, render: v => <b>{v || '—'}</b> },
+        { title: 'MÃ QR', width: 105, align: 'center', render: (_,r) => <VariantQrCell row={r} onClick={() => setQrRows([r])}/> },
         { title: 'TÊN SẢN PHẨM', dataIndex: 'tenAo', width: 210, ellipsis: true },
         { title: 'MÀU SẮC', dataIndex: 'tenMau', width: 130, render: (v,r) => <Space size={7}><span style={{ width: 13, height: 13, background:r.hex || '#ddd', border:'1px solid #ddd', borderRadius:'50%' }}/>{v || '—'}</Space> },
         { title: 'KÍCH THƯỚC', dataIndex: 'tenKichThuoc', width: 120, align:'center' },
@@ -102,7 +109,9 @@ export default function BienTheSanPham() {
             </div>
         </Card>
         <Card style={{borderRadius:10}} styles={{body:{padding:20}}}>
-            <Table rowKey={r=>`${r.productId}-${r.id}`} loading={loading} dataSource={filtered} columns={columns} scroll={{x:1150}} locale={{emptyText:<Empty description="Không có biến thể phù hợp"/>}} pagination={{ current:page, pageSize, showSizeChanger:true, pageSizeOptions:['10','20','50','100'], onChange:(p,s)=>{setPage(p);setPageSize(s)}, showTotal:n=>`Hiển thị ${n} biến thể`}}/>
+            <Space wrap style={{marginBottom:12}}><Button type="primary" icon={<QrcodeOutlined/>} disabled={!selectedRows.length} onClick={()=>setQrRows(selectedRows)}>In QR đã chọn ({selectedRows.length})</Button><Button disabled={!selectedKeys.length} onClick={()=>setSelectedKeys([])}>Bỏ chọn</Button><Typography.Text type="secondary">Có thể chọn biến thể ở nhiều trang.</Typography.Text></Space>
+            <Table rowKey={rowKey} rowSelection={{selectedRowKeys:selectedKeys,preserveSelectedRowKeys:true,onChange:setSelectedKeys,getCheckboxProps:r=>({disabled:!variantQrValue(r)})}} loading={loading} dataSource={filtered} columns={columns} scroll={{x:1350}} locale={{emptyText:<Empty description="Không có biến thể phù hợp"/>}} pagination={{ current:page, pageSize, showSizeChanger:true, pageSizeOptions:['10','20','50','100'], onChange:(p,s)=>{setPage(p);setPageSize(s)}, showTotal:n=>`Hiển thị ${n} biến thể`}}/>
         </Card>
+        <VariantQrDialog rows={qrRows} onClose={()=>setQrRows([])}/>
     </div>
 }

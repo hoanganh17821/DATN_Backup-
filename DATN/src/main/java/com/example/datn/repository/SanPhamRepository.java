@@ -10,6 +10,6 @@ public interface SanPhamRepository extends JpaRepository<SanPham, Integer> {
     boolean existsByMaAo(String maAo);
     boolean existsByMaAoAndIdNot(String maAo, Integer id);
 
-    @Query("select sp from SanPham sp left join fetch sp.thuongHieu order by sp.id desc")
+    @Query("select sp from SanPham sp left join fetch sp.thuongHieu left join fetch sp.danhMuc order by sp.id desc")
     List<SanPham> findAllForAdmin();
 }

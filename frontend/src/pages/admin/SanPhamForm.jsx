@@ -27,6 +27,7 @@ export default function SanPhamForm() {
     const [form] = Form.useForm()
 
     const [dm, setDm] = useState({ mauSac: [], kichThuoc: [], chatLieu: [] })
+    const [categories, setCategories] = useState([])
     const [colorIds, setColorIds] = useState([])
     const [sizeIds, setSizeIds] = useState([])
     const [variants, setVariants] = useState({})   // key "idMau-idKichThuoc" -> biến thể
@@ -39,13 +40,18 @@ export default function SanPhamForm() {
         const init = async () => {
             setLoading(true)
             try {
-                const dmRes = await api.get('/admin/danh-muc')
+                const [dmRes, categoryRes] = await Promise.all([
+                    api.get('/admin/danh-muc'),
+                    api.get('/admin/quan-ly-danh-muc'),
+                ])
                 setDm(dmRes.data)
+                setCategories(Array.isArray(categoryRes.data) ? categoryRes.data : [])
                 if (isEdit) {
                     const { data: sp } = await api.get(`/admin/san-pham/${id}`)
                     setProductCode(sp.maAo || '')
                     form.setFieldsValue({
                         tenAo: sp.tenAo, moTa: sp.moTa,
+                        idDanhMuc: sp.idDanhMuc,
                         idChatLieu: sp.idChatLieu, trangThai: sp.trangThai,
                     })
                     setColorIds([...new Set(sp.bienThe.map(v => v.idMau))])
@@ -199,6 +205,12 @@ export default function SanPhamForm() {
                             <Col xs={24} md={16}>
                                 <Form.Item name="tenAo" label="Tên sản phẩm" rules={[{ required: true, message: 'Nhập tên sản phẩm' }]}>
                                     <Input placeholder="VD: Áo polo cotton piqué classic" />
+                                </Form.Item>
+                            </Col>
+                            <Col xs={24} md={12}>
+                                <Form.Item name="idDanhMuc" label="Danh mục" rules={[{ required: true, message: 'Vui lòng chọn danh mục' }]}>
+                                    <Select placeholder="Chọn danh mục sản phẩm"
+                                            options={categories.map(c => ({ value: c.id, label: c.tenDanhMuc, disabled: !c.trangThai }))} />
                                 </Form.Item>
                             </Col>
                             <Col xs={24} md={12}>

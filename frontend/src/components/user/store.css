@@ -229,6 +229,9 @@
     .err { color: var(--sale); font-size: 14px; margin: 0 0 12px }
     .warn { color: var(--sale); font-size: 13px; margin: 4px 0 }
     .ok { color: var(--ok); font-size: 14px; margin: 4px 0 }
+    .notice { border: 1px solid #e8c9a0; border-left: 4px solid var(--sale); background: #fff8ec; padding: 14px 16px; margin: 16px 0 0; font-size: 14px }
+    .notice ul { margin: 8px 0 12px; padding-left: 18px }
+    .notice li { margin: 3px 0 }
     .page-title { font-family: var(--serif); font-weight: 400; font-size: 40px; line-height: 1.1; margin: 0 0 28px; letter-spacing: -.01em }
     .sec { font-size: 16px; font-weight: 600; margin: 32px 0 14px }
     .rm { background: none; border: 0; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; font-size: 13px; padding: 0; margin-top: 8px }
@@ -257,6 +260,8 @@
     .qty { display: inline-flex; align-items: center; gap: 14px; margin-top: 6px }
     .qty button { width: 28px; height: 28px; border: 1px solid #cfd4db; background: #fff; cursor: pointer }
     .qty button:disabled { color: #b5bbc4; cursor: not-allowed }
+    .qty .qin { width: 44px; height: 28px; box-sizing: border-box; padding: 0; text-align: center; border: 1px solid #cfd4db; background: #fff; font-size: 14px; color: var(--ink) }
+    .qty .qin:focus { border-color: var(--navy) }
     .qty.big { margin: 18px 0; display: flex }
     .thumbs { display: flex; gap: 8px; margin-top: 10px }
     .tn { width: 64px; aspect-ratio: 3 / 4; object-fit: cover; cursor: pointer; border: 1px solid transparent; opacity: .75 }
@@ -306,7 +311,15 @@
     .code-row .btn { padding: 10px 16px }
     .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px }
     .form-grid .wide { grid-column: 1 / -1 }
-    .pay { border: 1px solid var(--ink); padding: 14px; font-size: 14px; margin-bottom: 8px }
+    .pay { display: block; cursor: pointer; border: 1px solid var(--line); padding: 14px; font-size: 14px; margin-bottom: 8px }
+    .pay.on { border-color: var(--ink) }
+    .qr-grid { display: grid; grid-template-columns: minmax(0, 360px) minmax(0, 1fr); gap: 32px; align-items: start }
+    .qr-box { text-align: center; border: 1px solid var(--line); padding: 20px }
+    .qr-box img { max-width: 100%; height: auto }
+    .qr-timer { margin: 8px 0 4px }
+    .qr-wait { margin: 0 }
+    .qr-copy { border: 0; background: none; color: var(--navy); text-decoration: underline; cursor: pointer; font-size: 13px; padding: 0 0 0 6px }
+    @media (max-width: 760px) { .qr-grid { grid-template-columns: 1fr } }
     .done { text-align: center; max-width: 520px; margin: 80px auto; padding: 0 24px; line-height: 1.8 }
 
     /* ---------- Đăng nhập, đăng ký ---------- */

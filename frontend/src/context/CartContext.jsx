@@ -33,6 +33,10 @@ export function CartProvider({ children }) {
     const [tick, setTick] = useState(0)
     const synced = useRef(false)
     const hadUser = useRef(false)
+    const [notices, setNotices] = useState([])     // thông báo thay đổi tồn kho: [{ key, id, text }]
+    const linesRef = useRef(lines)
+    linesRef.current = lines
+    const shown = useRef(new Set())                // món hết hàng đã báo rồi thì không báo lại mỗi lần tải
 
     // Đăng nhập: gộp giỏ trên server. Đăng xuất: xóa giỏ trong máy.
     useEffect(() => {
@@ -76,17 +80,42 @@ export function CartProvider({ children }) {
         return () => { ignore = true }
     }, [lines, tick])
 
-    // Số lượng vượt tồn kho thì hạ xuống bằng tồn kho
+    // Tồn kho thay đổi (người khác vừa mua): hạ số lượng xuống bằng tồn kho VÀ báo cho khách, không đổi âm thầm
     useEffect(() => {
-        setLines(cur => {
-            let changed = false
-            const next = cur.map(l => {
-                const d = details[l.id]
-                if (d?.khaDung && d.tonKho > 0 && l.q > d.tonKho) { changed = true; return { ...l, q: d.tonKho } }
-                return l
-            })
-            return changed ? next : cur
+        const ten = d => `${d.tenSanPham} (${d.mau?.ten ?? ''} / ${d.size})`
+        const dieuChinh = []
+        const hetHang = []
+        linesRef.current.forEach(l => {
+            const d = details[l.id]
+            if (!d?.khaDung) return
+            if (d.tonKho > 0) shown.current.delete(`het:${l.id}`)
+            if (d.tonKho > 0 && l.q > d.tonKho) {
+                dieuChinh.push({ id: l.id, tu: l.q, den: d.tonKho, d })
+            } else if (d.tonKho === 0 && !shown.current.has(`het:${l.id}`)) {
+                shown.current.add(`het:${l.id}`)
+                hetHang.push({ id: l.id, d })
+            }
         })
+        if (dieuChinh.length === 0 && hetHang.length === 0) return
+
+        if (dieuChinh.length > 0) {
+            setLines(cur => cur.map(l => {
+                const a = dieuChinh.find(x => x.id === l.id)
+                return a && l.q > a.den ? { ...l, q: a.den } : l
+            }))
+        }
+        const moi = [
+            ...dieuChinh.map(a => ({
+                key: `dc:${a.id}`, id: a.id,
+                text: `${ten(a.d)}: kho chỉ còn ${a.den} sản phẩm nên số lượng trong giỏ đã được điều chỉnh từ ${a.tu} xuống ${a.den}.`,
+            })),
+            ...hetHang.map(h => ({
+                key: `het:${h.id}`, id: h.id,
+                text: `${ten(h.d)}: đã hết hàng, vui lòng xóa khỏi giỏ hoặc chọn sản phẩm khác.`,
+            })),
+        ]
+        const keys = new Set(moi.map(n => n.key))
+        setNotices(cur => [...cur.filter(n => !keys.has(n.key)), ...moi])
     }, [details])
 
     const add = (id, n = 1) => {
@@ -99,9 +128,11 @@ export function CartProvider({ children }) {
         ? cur.filter(l => l.id !== id)
         : cur.map(l => (l.id === id ? { ...l, q: Math.min(MAX, q) } : l))))
     const remove = id => setLines(cur => cur.filter(l => l.id !== id))
-    const clear = () => setLines([])
+    const clear = () => { setLines([]); setNotices([]) }
+    const dismissNotices = () => setNotices([])
     const refresh = () => setTick(t => t + 1)
 
+    const visibleNotices = notices.filter(n => lines.some(l => l.id === n.id))   // món đã xóa khỏi giỏ thì bỏ thông báo
     const items = lines.map(l => ({ id: l.id, soLuong: l.q, d: details[l.id] ?? null }))
     const count = lines.reduce((s, l) => s + l.q, 0)
     const total = items.reduce((s, i) => (i.d?.khaDung ? s + i.d.giaBan * i.soLuong : s), 0)
@@ -109,7 +140,7 @@ export function CartProvider({ children }) {
         && items.every(i => i.d?.khaDung && i.d.tonKho > 0 && i.soLuong <= i.d.tonKho)
 
     return (
-        <Ctx.Provider value={{ items, count, total, loading, canCheckout, open, setOpen, add, setQty, remove, clear, refresh }}>
+        <Ctx.Provider value={{ items, count, total, loading, canCheckout, open, setOpen, add, setQty, remove, clear, refresh, notices: visibleNotices, dismissNotices }}>
             {children}
         </Ctx.Provider>
     )

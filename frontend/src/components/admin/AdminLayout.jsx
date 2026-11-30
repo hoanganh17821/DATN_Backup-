@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Layout, Menu, Breadcrumb, Avatar, Dropdown } from 'antd'
 import {
-    BarChartOutlined, FileTextOutlined, ShoppingOutlined, TagsOutlined,
+    BarChartOutlined, FileTextOutlined, ShoppingOutlined, TagsOutlined, AppstoreOutlined,
     GiftOutlined, PercentageOutlined, TeamOutlined, UserOutlined,
     MenuFoldOutlined, MenuUnfoldOutlined,
 } from '@ant-design/icons'
@@ -13,9 +13,11 @@ const { Sider, Header, Content } = Layout
 
 const ALL_ITEMS = [
     { key: '/admin/thong-ke', icon: <BarChartOutlined />, label: 'Thống kê' },
+    { key: '/admin/ban-hang-tai-quay', icon: <ShoppingOutlined />, label: 'Bán hàng tại quầy' },
     { key: '/admin/hoa-don', icon: <FileTextOutlined />, label: 'Quản lý hóa đơn' },
     { key: '/admin/san-pham', icon: <ShoppingOutlined />, label: 'Quản lý sản phẩm' },
     { key: '/admin/bien-the-san-pham', icon: <TagsOutlined />, label: 'Danh sách biến thể' },
+    { key: '/admin/danh-muc', icon: <AppstoreOutlined />, label: 'Quản lý danh mục' },
     {
         key: 'thuoc-tinh', icon: <TagsOutlined />, label: 'Quản lý thuộc tính',
         children: [
